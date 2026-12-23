@@ -12,8 +12,10 @@ tree=$(git stash create || true)
 git archive --format=zip -o "$tmp/unrealzzt.zip" "${tree:-HEAD}"
 aws s3 cp --quiet "$tmp/unrealzzt.zip" "$bucket/src/unrealzzt.zip"
 echo "pushed source ($(git rev-parse --short HEAD)$( [ -n "$tree" ] && echo ' + uncommitted edits'))"
-if [ -d dist/zzt-server-windows ]; then
-  (cd dist/zzt-server-windows && zip -qr "$tmp/server.zip" .)
-  aws s3 cp --quiet "$tmp/server.zip" "$bucket/src/zzt-server-windows.zip"
-  echo "pushed server bundle"
-fi
+for os in windows linux; do
+  [ -d "dist/zzt-server-$os" ] || continue
+  rm -f "$tmp/server.zip"
+  (cd "dist/zzt-server-$os" && zip -qr "$tmp/server.zip" .)
+  aws s3 cp --quiet "$tmp/server.zip" "$bucket/src/zzt-server-$os.zip"
+  echo "pushed $os server bundle"
+done
