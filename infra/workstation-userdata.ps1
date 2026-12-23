@@ -39,6 +39,29 @@ Start-Process C:\setup\vs_community.exe -ArgumentList "--quiet", "--wait", "--no
     "--includeRecommended" -Wait
 Write-Output "visual studio installer exited"
 
+# Git (with Git LFS), Python for the protocol probe, and the AWS CLI for the
+# handoff bucket that carries source and builds between the Mac and this box.
+Fetch "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/Git-2.56.1.2-64-bit.exe" C:\setup\git.exe
+Start-Process C:\setup\git.exe -ArgumentList "/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES" -Wait
+Write-Output "git installer exited"
+
+Fetch "https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe" C:\setup\python.exe
+Start-Process C:\setup\python.exe -ArgumentList "/quiet", "InstallAllUsers=1", "PrependPath=1" -Wait
+& "C:\Program Files\Python312\python.exe" -m pip install --quiet websockets
+Write-Output "python installed"
+
+Start-Process msiexec.exe -ArgumentList "/i", "https://awscli.amazonaws.com/AWSCLIV2.msi", "/quiet", "/norestart" -Wait
+Write-Output "aws cli installer exited"
+
+# The source tree and the Windows server bundle, if the Mac has pushed them.
+$aws = "C:\Program Files\Amazon\AWSCLIV2\aws.exe"
+New-Item -ItemType Directory -Force -Path C:\work | Out-Null
+& $aws s3 cp s3://unrealzzt-handoff-EXAMPLE/src/unrealzzt.zip C:\setup\unrealzzt.zip
+if (Test-Path C:\setup\unrealzzt.zip) { Expand-Archive -Force C:\setup\unrealzzt.zip C:\work\unrealzzt }
+& $aws s3 cp s3://unrealzzt-handoff-EXAMPLE/src/zzt-server-windows.zip C:\setup\server.zip
+if (Test-Path C:\setup\server.zip) { Expand-Archive -Force C:\setup\server.zip C:\work\zzt-server }
+Write-Output "handoff files fetched"
+
 Write-Output "setup complete, rebooting"
 Stop-Transcript
 Restart-Computer -Force
