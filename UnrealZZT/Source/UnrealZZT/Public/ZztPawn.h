@@ -40,6 +40,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UCameraComponent> Camera;
 
+	void PressCommandKey(uint8 Key);
 	void Press(uint16 Bit);
 	void Release(uint16 Bit);
 
@@ -53,4 +54,8 @@ private:
 	static constexpr int32 MaskBits = 6;
 	double PressedAt[MaskBits] = {};
 	double ReleaseAt[MaskBits] = {};
+
+	// A command key in flight: until this time the keymask is held back so
+	// it does not replace the key before the server has read it.
+	double CommandUntil = 0.0;
 };

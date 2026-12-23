@@ -36,6 +36,11 @@ void AZztPawn::Tick(float DeltaSeconds)
 
 	const double Now = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0;
 	bool bReleased = false;
+	if (CommandUntil > 0.0 && Now >= CommandUntil)
+	{
+		CommandUntil = 0.0;
+		bReleased = true; // the keymask goes out again, clearing the key
+	}
 	for (int32 Index = 0; Index < MaskBits; ++Index)
 	{
 		if (ReleaseAt[Index] > 0.0 && Now >= ReleaseAt[Index])
@@ -90,6 +95,9 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	// Scroll keys: Enter selects a hyperlink or closes, as in the vanilla
 	// text window. Escape closes there too, but in the editor it also ends
 	// Play In Editor, so Backspace is offered alongside it.
+	// T lights a torch (ELEMENTS.PAS ElementPlayerTick, the 'T' key).
+	BindPressed(PlayerInputComponent, EKeys::T, [this]() { PressCommandKey('T'); });
+
 	BindPressed(PlayerInputComponent, EKeys::Enter, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollChoose(); } });
 	BindPressed(PlayerInputComponent, EKeys::Escape, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollCancel(); } });
 	BindPressed(PlayerInputComponent, EKeys::BackSpace, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollCancel(); } });
@@ -123,6 +131,17 @@ void AZztPawn::BindPressed(UInputComponent* Input, const FKey& Key, TFunction<vo
 AZztGameMode* AZztPawn::GetMode() const
 {
 	return GetWorld() ? GetWorld()->GetAuthGameMode<AZztGameMode>() : nullptr;
+}
+
+void AZztPawn::PressCommandKey(uint8 Key)
+{
+	AZztGameMode* Mode = GetMode();
+	if (!Mode || !Mode->GetConnection() || Mode->IsScrollOpen())
+	{
+		return;
+	}
+	Mode->GetConnection()->SendCommandKey(Key);
+	CommandUntil = GetWorld()->GetRealTimeSeconds() + MinHoldSeconds;
 }
 
 void AZztPawn::Press(uint16 Bit)
@@ -171,6 +190,10 @@ void AZztPawn::Release(uint16 Bit)
 
 void AZztPawn::PushKeymask()
 {
+	if (CommandUntil > 0.0)
+	{
+		return; // Tick sends it once the command key has had its tick
+	}
 	AZztGameMode* Mode = GetMode();
 	if (Mode && Mode->GetConnection())
 	{

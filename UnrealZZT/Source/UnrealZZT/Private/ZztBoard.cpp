@@ -1,5 +1,7 @@
 #include "ZztBoard.h"
 
+#include "ZztBlockShapes.h"
+
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -18,95 +20,6 @@ namespace
 
 	// The engine's basic cube is 100 cm on a side.
 	constexpr float BasicMeshSize = 100.f;
-
-	// How a text cell stands up as a block. Height and Width are fractions of
-	// a board square. A cell that a stat stands on is drawn by the stat, not
-	// here.
-	struct FBlockShape
-	{
-		bool bDraw = false;
-		float Height = 0.f;
-		float Width = 1.f;
-		bool bBackgroundColor = false;
-	};
-
-	FBlockShape ShapeFor(const FZztCell& Cell)
-	{
-		using namespace Zzt;
-		FBlockShape S;
-		switch (Cell.Element)
-		{
-		case Solid:
-		case Normal:
-		case Breakable:
-		case BlinkWall:
-		case Line:
-		// A fake wall draws exactly like a normal wall: the player finds out
-		// by walking through it.
-		case Fake:
-			S.bDraw = true;
-			S.Height = 1.f;
-			return S;
-		case Boulder:
-		case SliderNS:
-		case SliderEW:
-		case Ricochet:
-			S.bDraw = true;
-			S.Height = 0.55f;
-			S.Width = 0.8f;
-			return S;
-		case Forest:
-			S.bDraw = true;
-			S.Height = 0.35f;
-			return S;
-		case Water:
-			S.bDraw = true;
-			S.Height = 0.04f;
-			S.bBackgroundColor = true;
-			return S;
-		case Ammo:
-		case Torch:
-		case Gem:
-		case Key:
-		case Energizer:
-			S.bDraw = true;
-			S.Height = 0.25f;
-			S.Width = 0.3f;
-			return S;
-		case Door:
-			S.bDraw = true;
-			S.Height = 1.f;
-			S.Width = 0.9f;
-			S.bBackgroundColor = true;
-			return S;
-		default:
-			break;
-		}
-		if (Cell.Element >= TextBlue && Cell.Element <= TextWhite)
-		{
-			S.bDraw = true;
-			S.Height = 0.06f;
-			S.bBackgroundColor = true;
-			return S;
-		}
-		if (Cell.Element == Empty && Cell.Ch == 0xB0 && Cell.Color == 0x07)
-		{
-			// An unlit square of a dark room: fog, and nothing else is known.
-			S.bDraw = true;
-			S.Height = 0.02f;
-			return S;
-		}
-		return S;
-	}
-
-	int32 LayerFor(const FZztCell& Cell, const FBlockShape& Shape)
-	{
-		if (Cell.Element == Zzt::Empty && Cell.Ch == 0xB0)
-		{
-			return 0; // fog is black
-		}
-		return Shape.bBackgroundColor ? ((Cell.Color >> 4) & 0x07) : (Cell.Color & 0x0F);
-	}
 
 	struct FStatShape
 	{
@@ -338,7 +251,7 @@ void AZztBoard::RebuildBlocks()
 			continue;
 		}
 		const FZztCell& Cell = Model.CellAt(Index % Zzt::BoardWidth, Index / Zzt::BoardWidth);
-		const FBlockShape Shape = ShapeFor(Cell);
+		const FZztBlockShape Shape = ZztBlockShapes::ShapeFor(Cell);
 		if (!Shape.bDraw)
 		{
 			continue;
@@ -348,7 +261,7 @@ void AZztBoard::RebuildBlocks()
 		const float HeightCm = Shape.Height * TileSize;
 		const FVector Location = BoardToWorld(static_cast<float>(BoardX), static_cast<float>(BoardY), HeightCm * 0.5f);
 		const FVector Size(Shape.Width * Scale, Shape.Width * Scale, Shape.Height * Scale);
-		PerLayer[LayerFor(Cell, Shape)].Add(FTransform(FRotator::ZeroRotator, Location, Size));
+		PerLayer[ZztBlockShapes::LayerFor(Cell, Shape)].Add(FTransform(FRotator::ZeroRotator, Location, Size));
 	}
 
 	for (int32 Layer = 0; Layer < BlockLayers.Num(); ++Layer)

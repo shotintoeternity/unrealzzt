@@ -245,7 +245,7 @@ FString ZztProtocol::JoinMessage(const FString& Name)
 	return Write(Obj);
 }
 
-FString ZztProtocol::InputMessage(int64 PlayerId, uint64 Seq, uint16 Keymask)
+FString ZztProtocol::InputMessage(int64 PlayerId, uint64 Seq, uint16 Keymask, uint8 Key)
 {
 	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
 	Obj->SetStringField(TEXT("type"), TEXT("input"));
@@ -254,7 +254,7 @@ FString ZztProtocol::InputMessage(int64 PlayerId, uint64 Seq, uint16 Keymask)
 	Obj->SetNumberField(TEXT("dx"), 0);
 	Obj->SetNumberField(TEXT("dy"), 0);
 	Obj->SetBoolField(TEXT("shift"), false);
-	Obj->SetNumberField(TEXT("key"), 0);
+	Obj->SetNumberField(TEXT("key"), Key);
 	Obj->SetNumberField(TEXT("keymask"), Keymask);
 	return Write(Obj);
 }

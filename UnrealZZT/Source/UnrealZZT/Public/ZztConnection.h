@@ -29,6 +29,11 @@ public:
 	// the last input every tick until it hears otherwise.
 	void SendKeymask(uint16 Keymask);
 
+	// Sends a command key with no movement held, whatever was sent last. The
+	// caller sends the keymask again after a tick, or the server goes on
+	// reading the key every tick.
+	void SendCommandKey(uint8 Key);
+
 	// Answers one scroll; see FZztScrollQueue.
 	void SendScrollReply(int32 StatId, const FString& Label);
 

@@ -91,6 +91,17 @@ void UZztConnection::SendKeymask(uint16 Keymask)
 	Socket->Send(ZztProtocol::InputMessage(PlayerId, ++Seq, Keymask));
 }
 
+void UZztConnection::SendCommandKey(uint8 Key)
+{
+	if (!IsConnected() || PlayerId == 0)
+	{
+		return;
+	}
+	// The keymask after this one must be sent even if it repeats the old one.
+	LastKeymask = 0xFFFF;
+	Socket->Send(ZztProtocol::InputMessage(PlayerId, ++Seq, 0, Key));
+}
+
 void UZztConnection::SendScrollReply(int32 StatId, const FString& Label)
 {
 	if (!IsConnected() || PlayerId == 0 || StatId < 0)

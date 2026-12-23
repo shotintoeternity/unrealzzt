@@ -152,6 +152,17 @@ client is told only what the text screen shows.
   them apart. It must not: draw a fake wall as a normal wall, and let the
   player discover it by walking through. That is how ZZT plays.
 
+- Board messages ("Torch - used for lighting in the underground.") are
+  written over the bottom row in plain text, and each covered cell keeps the
+  `element` of the tile beneath it (`disclosedElement` only withholds it for
+  fog and blanks). Treat a cell as its element only when its `ch` is the
+  glyph that element draws (`ELEMENTS.PAS` `ElementDefs[].Character`;
+  blink walls and lines draw box characters above 0x7F); otherwise it shows
+  text. Seen in `tools/capture_dark.py`: 38 message cells on ALLIEBRD's
+  dark board carry element 22 under ASCII letters. The same rule lets a
+  stat on the bottom row of a dark board be listed while a message covers
+  it.
+
 ## Not on the wire
 
 - Per-player torch darkness: the screen is drawn once per room, so the fog

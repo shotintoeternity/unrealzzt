@@ -168,7 +168,9 @@ namespace ZztProtocol
 	// The first message on the socket. Asks for the semantic fields.
 	FString JoinMessage(const FString& Name);
 
-	FString InputMessage(int64 PlayerId, uint64 Seq, uint16 Keymask);
+	// Key is a command byte (such as 'T' to light a torch). The server reads
+	// it only when Keymask is 0 (inputMessageToPlayerInput).
+	FString InputMessage(int64 PlayerId, uint64 Seq, uint16 Keymask, uint8 Key = 0);
 
 	// The answer to one scroll: the object's stat id and the hyperlink label
 	// chosen, or an empty label for a plain dismiss.
