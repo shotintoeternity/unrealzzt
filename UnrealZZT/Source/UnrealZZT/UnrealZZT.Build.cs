@@ -16,6 +16,7 @@ public class UnrealZZT : ModuleRules
 			"Json",
 			"Slate",
 			"SlateCore",
+			"ProceduralMeshComponent",
 		});
 	}
 }
