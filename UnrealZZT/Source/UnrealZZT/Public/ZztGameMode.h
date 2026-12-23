@@ -94,6 +94,14 @@ private:
 	UPROPERTY()
 	TObjectPtr<UZztConnection> Connection;
 
+	UPROPERTY()
+	TObjectPtr<class UZztSoundWave> SpeakerWave;
+
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> SpeakerAudio;
+
+	TSharedPtr<class FZztSpeaker, ESPMode::ThreadSafe> Speaker;
+
 	FZztScrollQueue Scrolls;
 	FZztHud LastHud;
 	TArray<FZztPlayer> Roster;
@@ -118,7 +126,6 @@ private:
 	double ChatLineUntil = 0.0;
 	// The C that opened the window also arrives as a typed character.
 	double ChatOpenedAt = -1.0;
-	TSharedPtr<class FZztCharInput> CharInput;
 
 	bool IsMine(const FZztProtocolEvent& Event) const;
 	void HandleEvent(const FZztProtocolEvent& Event);

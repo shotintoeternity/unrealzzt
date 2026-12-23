@@ -6,8 +6,10 @@
 #include "ZztView3D.h"
 #include "ZztConnection.h"
 #include "ZztHud.h"
-#include "ZztCharInput.h"
-#include "Framework/Application/SlateApplication.h"
+#include "ZztSoundWave.h"
+#include "ZztSpeaker.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "ZztPawn.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogZzt, Log, All);
@@ -33,11 +35,16 @@ void AZztGameMode::StartPlay()
 	Connection->OnStatus.AddUObject(this, &AZztGameMode::HandleStatus);
 	Connection->Connect(TEXT("Unreal"));
 
-	if (FSlateApplication::IsInitialized())
+	// The PC speaker, playing for the whole session.
+	Speaker = MakeShared<FZztSpeaker, ESPMode::ThreadSafe>(48000);
+	SpeakerWave = NewObject<UZztSoundWave>(this);
+	SpeakerWave->Speaker = Speaker;
+	SpeakerAudio = UGameplayStatics::CreateSound2D(GetWorld(), SpeakerWave, 1.f, 1.f, 0.f, nullptr, true, false);
+	if (SpeakerAudio)
 	{
-		CharInput = MakeShared<FZztCharInput>(this);
-		FSlateApplication::Get().RegisterInputPreProcessor(CharInput);
+		SpeakerAudio->Play();
 	}
+
 }
 
 void AZztGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -46,11 +53,6 @@ void AZztGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		Connection->Close();
 	}
-	if (CharInput.IsValid() && FSlateApplication::IsInitialized())
-	{
-		FSlateApplication::Get().UnregisterInputPreProcessor(CharInput);
-	}
-	CharInput.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -118,6 +120,11 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 	{
 		LastHud = Frame.Hud;
 		bHaveHud = true;
+		// main.ts updateSidebar: the B key's sound setting comes back in the HUD.
+		if (Speaker.IsValid())
+		{
+			Speaker->SetEnabled(Frame.Hud.bSoundEnabled);
+		}
 	}
 	if (Frame.bHasChat)
 	{
@@ -170,7 +177,21 @@ bool AZztGameMode::IsMine(const FZztProtocolEvent& Event) const
 void AZztGameMode::HandleEvent(const FZztProtocolEvent& Event)
 {
 	// main.ts handleProtocolEvent, for the events this client acts on.
-	if (Event.Type == TEXT("scroll"))
+	if (Event.Type == TEXT("sound"))
+	{
+		if (Speaker.IsValid())
+		{
+			Speaker->Queue(Event.Priority, Event.Notes);
+		}
+	}
+	else if (Event.Type == TEXT("walkClick"))
+	{
+		if (Speaker.IsValid())
+		{
+			Speaker->Click(Event.FreqHz);
+		}
+	}
+	else if (Event.Type == TEXT("scroll"))
 	{
 		Scrolls.Offer(Event, Connection ? Connection->GetMyStatId() : -1);
 	}
@@ -423,7 +444,7 @@ bool AZztGameMode::PromptKey(const FKey& Key)
 	TakenFrame = GFrameCounter;
 	if (Prompt == EZztPrompt::Chat)
 	{
-		// The characters come from FZztCharInput; here only the keys that act.
+		// The characters come from UZztGameViewportClient; here only the keys that act.
 		if (Key == EKeys::Enter)
 		{
 			const FString Text = PromptBuffer.TrimStartAndEnd();
@@ -466,7 +487,7 @@ bool AZztGameMode::PromptKey(const FKey& Key)
 	if (Prompt == EZztPrompt::PopupEntry)
 	{
 		// entryKey: Enter submits, Escape submits nothing; characters come
-		// from FZztCharInput.
+		// from UZztGameViewportClient.
 		if (Key == EKeys::Enter || Key == EKeys::Escape)
 		{
 			Prompt = EZztPrompt::None;

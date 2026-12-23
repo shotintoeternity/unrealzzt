@@ -112,6 +112,15 @@ namespace
 		Obj->TryGetStringField(TEXT("filename"), Ev.Filename);
 		Obj->TryGetStringField(TEXT("error"), Ev.Error);
 		Obj->TryGetBoolField(TEXT("paused"), Ev.bPaused);
+		Ev.Priority = static_cast<int32>(Num(Obj, TEXT("priority")));
+		Ev.FreqHz = static_cast<float>(Num(Obj, TEXT("freqHz")));
+		if (const TArray<TSharedPtr<FJsonValue>>* Notes = Arr(Obj, TEXT("notes")))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *Notes)
+			{
+				Ev.Notes.Add(static_cast<uint8>(static_cast<int32>(V->AsNumber()) & 0xFF));
+			}
+		}
 		if (const TArray<TSharedPtr<FJsonValue>>* Lines = Arr(Obj, TEXT("lines")))
 		{
 			for (const TSharedPtr<FJsonValue>& V : *Lines)

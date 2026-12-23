@@ -138,6 +138,11 @@ struct FZztProtocolEvent
 	FString Filename; // help events name their file
 	FString Error;    // saveResult: empty when the save worked
 	bool bPaused = false; // pause events
+	// sound: ZZT's note stream as (note, duration) bytes, and its priority;
+	// walkClick: the footstep's frequency.
+	TArray<uint8> Notes;
+	int32 Priority = 0;
+	float FreqHz = 0.f;
 };
 
 struct FZztPlayer
