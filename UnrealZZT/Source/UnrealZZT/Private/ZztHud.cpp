@@ -47,7 +47,10 @@ void AZztHud::DrawHUD()
 			for (int32 X = 0; X < FZztTextScreen::BoardCols; ++X)
 			{
 				const FZztCell& Cell = Model.CellAt(X, Y);
-				Screen.Set(X, Y, Cell.Ch, Cell.Color);
+				uint8 Ch = Cell.Ch;
+				uint8 Color = Cell.Color;
+				Mode->TransitionCell(X, Y, Ch, Color);
+				Screen.Set(X, Y, Ch, Color);
 			}
 		}
 	}

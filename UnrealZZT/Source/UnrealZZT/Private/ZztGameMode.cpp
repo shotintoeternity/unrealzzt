@@ -6,6 +6,7 @@
 #include "ZztView3D.h"
 #include "ZztConnection.h"
 #include "ZztHud.h"
+#include "ZztTextScreen.h"
 #include "ZztSoundWave.h"
 #include "ZztSpeaker.h"
 #include "Components/AudioComponent.h"
@@ -100,6 +101,32 @@ void AZztGameMode::SetUpPicture()
 
 void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 {
+	if (Frame.bBoardChange && View)
+	{
+		// startBoardTransition: capture the outgoing board, shuffle the order
+		// (presentation only, so any random source will do), then apply the new
+		// board; only what the text screen paints changes during the fade.
+		const int32 Cells = FZztTextScreen::BoardCols * FZztTextScreen::Rows;
+		TransitionOld.SetNum(Cells);
+		TArray<int32> Order;
+		Order.SetNum(Cells);
+		for (int32 I = 0; I < Cells; ++I)
+		{
+			TransitionOld[I] = View->GetModel().CellAt(I % FZztTextScreen::BoardCols, I / FZztTextScreen::BoardCols);
+			Order[I] = I;
+		}
+		FRandomStream Random(FPlatformTime::Cycles());
+		for (int32 I = Cells - 1; I > 0; --I)
+		{
+			Order.Swap(I, Random.RandRange(0, I));
+		}
+		TransitionPos.SetNum(Cells);
+		for (int32 I = 0; I < Cells; ++I)
+		{
+			TransitionPos[Order[I]] = I;
+		}
+		TransitionStart = GetWorld()->GetRealTimeSeconds();
+	}
 	if (Frame.bBoardState && View)
 	{
 		View->ApplyFrame(Frame);
@@ -165,6 +192,45 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 	{
 		HandleEvent(Event);
 	}
+}
+
+bool AZztGameMode::TransitionCell(int32 X, int32 Y, uint8& OutCh, uint8& OutColor) const
+{
+	if (TransitionStart < 0.0 || X < 0 || X >= FZztTextScreen::BoardCols || Y < 0 || Y >= FZztTextScreen::Rows)
+	{
+		return false;
+	}
+	// TRANSITION_DURATION_MS 420 over both phases: the fill, then the reveal.
+	const int32 Total = TransitionPos.Num();
+	const double Elapsed = GetWorld()->GetRealTimeSeconds() - TransitionStart;
+	const int32 Step = FMath::Min(2 * Total, static_cast<int32>(Elapsed / 0.42 * 2 * Total));
+	if (Step >= 2 * Total)
+	{
+		return false;
+	}
+	const int32 Index = Y * FZztTextScreen::BoardCols + X;
+	const int32 Pos = TransitionPos[Index];
+	if (Step < Total)
+	{
+		if (Pos < Step)
+		{
+			OutCh = 0xDB;
+			OutColor = 0x05;
+		}
+		else
+		{
+			OutCh = TransitionOld[Index].Ch;
+			OutColor = TransitionOld[Index].Color;
+		}
+		return true;
+	}
+	if (Pos < Step - Total)
+	{
+		return false; // revealed: the new board
+	}
+	OutCh = 0xDB;
+	OutColor = 0x05;
+	return true;
 }
 
 bool AZztGameMode::IsMine(const FZztProtocolEvent& Event) const

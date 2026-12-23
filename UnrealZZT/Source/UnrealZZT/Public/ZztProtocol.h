@@ -167,6 +167,9 @@ struct FZztFrame
 	// the board.
 	bool bBoardState = true;
 	bool bSnapshot = false;
+	// A "boardChange" message: the player went to another board, which the
+	// text screen covers with ZZT's purple fill-and-reveal.
+	bool bBoardChange = false;
 	int32 BoardId = 0;
 	int32 Tick = 0;
 

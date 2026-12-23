@@ -257,6 +257,7 @@ bool ZztProtocol::ParseFrame(const FString& Json, FZztFrame& Out, FString& OutTy
 		if (Obj->TryGetObjectField(TEXT("snapshot"), Snapshot))
 		{
 			ParseSnapshot(*Snapshot, Out);
+			Out.bBoardChange = true;
 			return true;
 		}
 		return false;

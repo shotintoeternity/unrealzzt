@@ -70,6 +70,12 @@ public:
 	// may run after) does not act on it as well.
 	bool KeyTakenThisFrame() const { return TakenFrame == GFrameCounter; }
 
+	// transition.ts: what a board cell of the text screen shows during a
+	// board change. Returns false when no transition is running or the cell
+	// already shows the new board; otherwise OutCh and OutColor are the old
+	// board's cell or the purple fill.
+	bool TransitionCell(int32 X, int32 Y, uint8& OutCh, uint8& OutColor) const;
+
 	// This player's pause (per player, as in zztmmo).
 	bool IsPaused() const { return bPaused; }
 
@@ -119,6 +125,11 @@ private:
 	TArray<FChatEntry> ChatEntries;
 	TSet<int64> BlockedIds;
 	FString PromptMessage;
+	// The outgoing board's cells, the shuffled fill/reveal order (each cell's
+	// position in it), and when the transition started; Start < 0 for none.
+	TArray<FZztCell> TransitionOld;
+	TArray<int32> TransitionPos;
+	double TransitionStart = -1.0;
 	TFunction<void(bool)> YesNoAnswer;
 	TFunction<void(const FString*)> EntrySubmit;
 	void AddChatLine(const FString& Line, const FString& From, int64 PlayerId);
