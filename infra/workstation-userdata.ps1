@@ -62,6 +62,12 @@ if (Test-Path C:\setup\unrealzzt.zip) { Expand-Archive -Force C:\setup\unrealzzt
 if (Test-Path C:\setup\server.zip) { Expand-Archive -Force C:\setup\server.zip C:\work\zzt-server }
 Write-Output "handoff files fetched"
 
+# The server as a scheduled task, so it is up after the reboot below and
+# after every later boot.
+if ((Test-Path C:\work\unrealzzt\infra\server-task.ps1) -and (Test-Path C:\work\zzt-server\run-server.cmd)) {
+    powershell -ExecutionPolicy Bypass -File C:\work\unrealzzt\infra\server-task.ps1 install
+}
+
 Write-Output "setup complete, rebooting"
 Stop-Transcript
 Restart-Computer -Force

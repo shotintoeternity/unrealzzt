@@ -20,7 +20,9 @@ Streaming tests.
 Games Launcher, Visual Studio 2022 (C++ game and desktop workloads), Git with
 Git LFS, Python with `websockets`, and the AWS CLI. It unpacks whatever
 `push.sh` last put in the handoff bucket to `C:\work\unrealzzt` and
-`C:\work\zzt-server`, then reboots. Visual Studio makes this take 30 to 60 minutes. Progress:
+`C:\work\zzt-server`, registers the server as the `ZztServer` scheduled
+task (started at every boot, as SYSTEM, log in `C:\work\zzt-server.log`),
+then reboots. Visual Studio makes this take 30 to 60 minutes. Progress:
 `C:\setup\setup.log`.
 
 Then, by hand: sign in to the Epic Games Launcher and install UE 5.5.
@@ -62,6 +64,20 @@ infra/remote-build.sh    # push, unpack on the box, build UnrealZZTEditor, run t
 infra/remote.sh 'Get-Content C:\work\build.log -Tail 50'   # any PowerShell
 aws s3 cp s3://unrealzzt-handoff-EXAMPLE/out/build.log -   # the full log
 ```
+
+The server, from the Mac:
+
+```sh
+infra/build-server-bundle.sh      # when zztmmo's unreal-protocol branch changes
+infra/remote-server.sh update     # push the bundle and source, reinstall and restart the task
+infra/remote-server.sh status     # task state, whether 8080 is listening, log tail
+infra/remote-server.sh probe      # tools/probe_server.py on the box
+infra/remote-server.sh stop|start
+```
+
+It listens on `127.0.0.1:8080` only, so nothing outside the box reaches it;
+the browser client for a second player is at `http://127.0.0.1:8080` inside
+the DCV session.
 
 `remote-build.sh` unpacks over the previous tree, so `Intermediate` and
 `Binaries` survive and builds stay incremental. A file deleted on the Mac
