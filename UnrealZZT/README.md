@@ -15,6 +15,8 @@ places most likely to need one are listed at the end.
 | `ZztConnection` | The WebSocket: joins with `semantic: true`, sends the keymask when it changes |
 | `ZztBoardModel` | The screen and visible stats merged frame by frame, with what each frame added, moved, restyled and removed; no actors, so it is tested on its own |
 | `ZztBoard` | One block per text cell, shaped by element and colored with the 16 DOS colors; one mesh per stat, keyed by stat identity and tweened over the 110 ms tick |
+| `ZztScroll` | The scroll queue: which scrolls are yours, the line markup, and the reply each close owes the server (a scroll left unanswered freezes you) |
+| `ZztHud` | Draws the open scroll; Up/Down move, Enter or Shift or Space select or close, Backspace or Escape close |
 | `ZztPawn` | Chase camera on your own stat; arrows or WASD to move, Shift or Space to shoot, mouse wheel to zoom. A tap is held for at least 130 ms, since the server reads the keys once per 110 ms tick |
 | `ZztGameMode` | Spawns sun, sky atmosphere and sky light if the level has none, places the board, connects |
 
@@ -43,7 +45,9 @@ creatures.
 `Private/Tests/ZztProtocolTests.cpp` parses frames recorded from a real
 server (`Tests/Frames`, written by `tools/capture_frames.py`) and merges them
 through `FZztBoardModel`: a snapshot, three steps west, and a walk through a
-passage to a new board, plus hand-built deltas. Headless:
+passage to a new board, plus hand-built deltas. `ZztScrollTests.cpp` does the
+same for scrolls, on TOWN's welcome scroll (`tools/capture_scroll.py`) and
+hand-built hyperlinks. Headless:
 
 ```
 UnrealEditor-Cmd.exe UnrealZZT.uproject -ExecCmds="Automation RunTests UnrealZZT;Quit" -unattended -nullrhi

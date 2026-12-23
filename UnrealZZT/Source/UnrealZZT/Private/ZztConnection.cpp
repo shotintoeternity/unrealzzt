@@ -69,6 +69,14 @@ void UZztConnection::HandleMessage(const FString& Message)
 	if (Frame.bHasYou)
 	{
 		PlayerId = Frame.You.Id;
+		MyStatId = Frame.You.StatId;
+	}
+	for (const FZztPlayer& Player : Frame.Players)
+	{
+		if (Player.Id == PlayerId)
+		{
+			MyStatId = Player.StatId;
+		}
 	}
 	OnFrame.Broadcast(Frame);
 }
@@ -81,6 +89,15 @@ void UZztConnection::SendKeymask(uint16 Keymask)
 	}
 	LastKeymask = Keymask;
 	Socket->Send(ZztProtocol::InputMessage(PlayerId, ++Seq, Keymask));
+}
+
+void UZztConnection::SendScrollReply(int32 StatId, const FString& Label)
+{
+	if (!IsConnected() || PlayerId == 0 || StatId < 0)
+	{
+		return;
+	}
+	Socket->Send(ZztProtocol::ScrollReplyMessage(PlayerId, StatId, Label));
 }
 
 bool UZztConnection::IsConnected() const

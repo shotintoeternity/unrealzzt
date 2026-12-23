@@ -1,0 +1,106 @@
+#include "ZztScroll.h"
+
+FZztScrollLine FZztScrollLine::Parse(const FString& Raw)
+{
+	FZztScrollLine Line;
+	Line.Text = Raw;
+	if (Raw.IsEmpty())
+	{
+		return Line;
+	}
+	// TXTWIND.PAS TextWindowDrawLine: text starts after the first ';'. With
+	// no ';' Pascal's Pos is 0, so the whole line shows, marker included.
+	const int32 Semicolon = Raw.Find(TEXT(";"));
+	switch (Raw[0])
+	{
+	case TEXT('!'):
+		Line.bHyperlink = true;
+		Line.bBold = true;
+		Line.Text = Raw.Mid(Semicolon + 1);
+		// TextWindowSelect: the label is everything after '!' up to the ';'.
+		Line.Label = Semicolon >= 0 ? Raw.Mid(1, Semicolon - 1) : Raw.Mid(1);
+		break;
+	case TEXT(':'):
+		Line.bBold = true;
+		Line.Text = Raw.Mid(Semicolon + 1);
+		break;
+	case TEXT('$'):
+		Line.bCentered = true;
+		Line.bBold = true;
+		Line.Text = Raw.Mid(1);
+		break;
+	default:
+		break;
+	}
+	return Line;
+}
+
+bool FZztScrollQueue::Offer(const FZztProtocolEvent& Event, int32 MyStatId)
+{
+	if (Event.Type != TEXT("scroll"))
+	{
+		return false;
+	}
+	if (Event.PlayerStatId >= 0 && MyStatId >= 0 && Event.PlayerStatId != MyStatId)
+	{
+		return false; // somebody else's touch
+	}
+	FZztScroll& Scroll = Queue.AddDefaulted_GetRef();
+	Scroll.StatId = Event.StatId;
+	Scroll.PlayerStatId = Event.PlayerStatId;
+	Scroll.Title = Event.Title.IsEmpty() ? FString(TEXT("Interaction")) : Event.Title;
+	for (const FString& Raw : Event.Lines)
+	{
+		Scroll.Lines.Add(FZztScrollLine::Parse(Raw));
+	}
+	return true;
+}
+
+void FZztScrollQueue::MoveCursor(int32 Delta)
+{
+	if (Queue.Num() == 0)
+	{
+		return;
+	}
+	FZztScroll& Scroll = Queue[0];
+	Scroll.Cursor = FMath::Clamp(Scroll.Cursor + Delta, 0, FMath::Max(0, Scroll.Lines.Num() - 1));
+}
+
+FZztScrollReply FZztScrollQueue::Choose()
+{
+	const FZztScroll* Scroll = Current();
+	if (!Scroll)
+	{
+		return FZztScrollReply();
+	}
+	FString Label;
+	if (Scroll->Lines.IsValidIndex(Scroll->Cursor) && Scroll->Lines[Scroll->Cursor].bHyperlink)
+	{
+		Label = Scroll->Lines[Scroll->Cursor].Label;
+		// "!-FILE;text" opens a help file in vanilla (TextWindowSelect), which
+		// this client does not show yet; it closes like a plain dismiss.
+		if (Label.StartsWith(TEXT("-")))
+		{
+			Label.Reset();
+		}
+	}
+	return Close(Label);
+}
+
+FZztScrollReply FZztScrollQueue::Cancel()
+{
+	return Close(FString());
+}
+
+FZztScrollReply FZztScrollQueue::Close(const FString& Label)
+{
+	FZztScrollReply Reply;
+	if (Queue.Num() == 0)
+	{
+		return Reply;
+	}
+	Reply.StatId = Queue[0].StatId;
+	Reply.Label = Label;
+	Queue.RemoveAt(0);
+	return Reply;
+}

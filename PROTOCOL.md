@@ -101,6 +101,41 @@ A push or transport that moves a stat also sends that stat's `move`. Use the
 push or transport for the animation style and the move for the destination.
 A bomb blast's destroyed tiles arrive as `destroy` events after `explode`.
 
+## Scrolls: every one must be answered
+
+A scroll arrives as a `scroll` UI event, in a diff's `events` or a lone
+`event` message: `statId` is the object that showed it, `playerStatId` the
+player who touched it (-1 for an object talking to the whole board), and
+`title` and `lines` the text, as Unicode.
+
+Show a scroll when `playerStatId` is -1 or your own stat id. Your stat id is
+`you.statId` on a snapshot, then your row's `statId` in each diff's
+`players`; it changes when stats renumber, so it is not your `statIdentity`.
+
+A touch freezes the reader server-side (`roomPlayer.scrollOpen`,
+`room_manager.go`): their input is ignored until the client answers with
+
+```json
+{"type": "scrollReply", "playerId": 1, "statId": 3, "label": ""}
+```
+
+An empty `label` is a plain dismiss; a hyperlink sends its label. Answer
+every scroll you show exactly once, in the order shown
+(`roomPlayer.takeOpenScroll` refuses a label the scroll did not offer). A
+client that never replies leaves its player frozen. A board change drops the
+open scrolls; do not answer them on the new board.
+
+Line markup, from `TXTWIND.PAS` `TextWindowDrawLine` and `TextWindowSelect`:
+`!label;text` is a hyperlink drawn with an arrow, `:label;text` shows only
+its text in white, `$text` is centered in white. With no `;`, the whole line
+shows. Enter or Shift on a hyperlink selects it; anywhere else, or Escape,
+closes with no label. `!-FILE;text` opens a help file in vanilla.
+
+Checked by `tools/capture_scroll.py` against a server built from
+`unreal-protocol`: TOWN's first object froze the player in all four
+directions until the dismiss reply, then let them walk away. Pressing toward
+the object again opens the scroll again, as in vanilla.
+
 ## What the board hides, and a renderer must not reveal
 
 Every field above follows one rule, `disclosedElement` (`protocol.go`): a

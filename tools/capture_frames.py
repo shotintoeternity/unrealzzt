@@ -108,4 +108,5 @@ async def main():
     sys.exit("stood on the passage but no boardChange arrived")
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

@@ -9,6 +9,7 @@
 #include "EngineUtils.h"
 #include "ZztBoard.h"
 #include "ZztConnection.h"
+#include "ZztHud.h"
 #include "ZztPawn.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogZzt, Log, All);
@@ -16,6 +17,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogZzt, Log, All);
 AZztGameMode::AZztGameMode()
 {
 	DefaultPawnClass = AZztPawn::StaticClass();
+	HUDClass = AZztHud::StaticClass();
 }
 
 void AZztGameMode::StartPlay()
@@ -73,9 +75,20 @@ void AZztGameMode::EnsureLighting()
 
 void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 {
-	if (Board)
+	if (Frame.bBoardState && Board)
 	{
 		Board->ApplyFrame(Frame);
+	}
+	if (Frame.bSnapshot && Frame.BoardId != LastBoardId)
+	{
+		// The server drops a player's open scrolls when they change boards,
+		// and none could be answered on the new one.
+		Scrolls.Clear();
+		LastBoardId = Frame.BoardId;
+	}
+	for (const FZztProtocolEvent& Event : Frame.Events)
+	{
+		Scrolls.Offer(Event, Connection ? Connection->GetMyStatId() : -1);
 	}
 	if (Frame.bHasYou)
 	{
@@ -84,6 +97,30 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 		{
 			Pawn->SetOwnStatIdentity(Frame.You.StatIdentity);
 		}
+	}
+}
+
+void AZztGameMode::ScrollChoose()
+{
+	if (Scrolls.IsOpen())
+	{
+		SendReply(Scrolls.Choose());
+	}
+}
+
+void AZztGameMode::ScrollCancel()
+{
+	if (Scrolls.IsOpen())
+	{
+		SendReply(Scrolls.Cancel());
+	}
+}
+
+void AZztGameMode::SendReply(const FZztScrollReply& Reply)
+{
+	if (Connection)
+	{
+		Connection->SendScrollReply(Reply.StatId, Reply.Label);
 	}
 }
 

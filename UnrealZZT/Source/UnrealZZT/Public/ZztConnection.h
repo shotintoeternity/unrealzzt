@@ -29,8 +29,16 @@ public:
 	// the last input every tick until it hears otherwise.
 	void SendKeymask(uint16 Keymask);
 
+	// Answers one scroll; see FZztScrollQueue.
+	void SendScrollReply(int32 StatId, const FString& Label);
+
 	bool IsConnected() const;
 	int64 GetPlayerId() const { return PlayerId; }
+
+	// This player's stat index on its board, which a scroll event's
+	// playerStatId is compared with. It changes whenever stats renumber, so
+	// it is re-read from every frame's player list.
+	int32 GetMyStatId() const { return MyStatId; }
 
 	FZztOnFrame OnFrame;
 	FZztOnStatus OnStatus;
@@ -43,6 +51,7 @@ private:
 	TSharedPtr<IWebSocket> Socket;
 	FString PendingName;
 	int64 PlayerId = 0;
+	int32 MyStatId = -1;
 	uint64 Seq = 0;
 	uint16 LastKeymask = 0;
 };

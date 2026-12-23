@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "ZztProtocol.h"
+#include "ZztScroll.h"
 #include "ZztGameMode.generated.h"
 
 class AZztBoard;
@@ -24,6 +25,14 @@ public:
 	AZztBoard* GetBoard() const { return Board; }
 	UZztConnection* GetConnection() const { return Connection; }
 
+	// The scroll on screen, if any, and the keys that answer it. Each close
+	// sends that scroll's reply.
+	const FZztScrollQueue& GetScrolls() const { return Scrolls; }
+	bool IsScrollOpen() const { return Scrolls.IsOpen(); }
+	void ScrollMove(int32 Delta) { Scrolls.MoveCursor(Delta); }
+	void ScrollChoose();
+	void ScrollCancel();
+
 private:
 	void EnsureLighting();
 	void HandleFrame(const FZztFrame& Frame);
@@ -32,6 +41,11 @@ private:
 	UPROPERTY()
 	TObjectPtr<AZztBoard> Board;
 
+	void SendReply(const FZztScrollReply& Reply);
+
 	UPROPERTY()
 	TObjectPtr<UZztConnection> Connection;
+
+	FZztScrollQueue Scrolls;
+	int32 LastBoardId = -1;
 };

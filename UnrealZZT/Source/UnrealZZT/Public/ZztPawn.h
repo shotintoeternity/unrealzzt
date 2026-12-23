@@ -26,6 +26,8 @@ public:
 
 private:
 	void BindMask(UInputComponent* Input, const FKey& Key, uint16 Bit);
+	void BindPressed(UInputComponent* Input, const FKey& Key, TFunction<void()> Action);
+	class AZztGameMode* GetMode() const;
 	void PushKeymask();
 	void Zoom(float Direction);
 

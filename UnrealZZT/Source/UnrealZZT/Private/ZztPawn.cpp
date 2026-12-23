@@ -50,7 +50,16 @@ void AZztPawn::Tick(float DeltaSeconds)
 		PushKeymask();
 	}
 
-	AZztGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AZztGameMode>() : nullptr;
+	AZztGameMode* Mode = GetMode();
+	if (Mode && Mode->IsScrollOpen() && HeldKeymask != 0)
+	{
+		// A scroll freezes this player. Keys held when it opened are dropped,
+		// so closing it does not walk straight back into the object and open
+		// the scroll again; walking resumes on the next press.
+		HeldKeymask = 0;
+		FMemory::Memzero(ReleaseAt, sizeof(ReleaseAt));
+		PushKeymask();
+	}
 	if (!Mode || !Mode->GetBoard() || OwnStatIdentity == 0)
 	{
 		return;
@@ -78,6 +87,13 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	BindMask(PlayerInputComponent, EKeys::RightShift, Zzt::MaskShift);
 	BindMask(PlayerInputComponent, EKeys::SpaceBar, Zzt::MaskShoot);
 
+	// Scroll keys: Enter selects a hyperlink or closes, as in the vanilla
+	// text window. Escape closes there too, but in the editor it also ends
+	// Play In Editor, so Backspace is offered alongside it.
+	BindPressed(PlayerInputComponent, EKeys::Enter, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollChoose(); } });
+	BindPressed(PlayerInputComponent, EKeys::Escape, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollCancel(); } });
+	BindPressed(PlayerInputComponent, EKeys::BackSpace, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollCancel(); } });
+
 	FInputKeyBinding WheelUp(FInputChord(EKeys::MouseScrollUp), IE_Pressed);
 	WheelUp.KeyDelegate.GetDelegateForManualSet().BindLambda([this]() { Zoom(-1.f); });
 	PlayerInputComponent->KeyBindings.Add(WheelUp);
@@ -97,8 +113,42 @@ void AZztPawn::BindMask(UInputComponent* Input, const FKey& Key, uint16 Bit)
 	Input->KeyBindings.Add(ReleaseBinding);
 }
 
+void AZztPawn::BindPressed(UInputComponent* Input, const FKey& Key, TFunction<void()> Action)
+{
+	FInputKeyBinding Binding(FInputChord(Key), IE_Pressed);
+	Binding.KeyDelegate.GetDelegateForManualSet().BindLambda([Action]() { Action(); });
+	Input->KeyBindings.Add(Binding);
+}
+
+AZztGameMode* AZztPawn::GetMode() const
+{
+	return GetWorld() ? GetWorld()->GetAuthGameMode<AZztGameMode>() : nullptr;
+}
+
 void AZztPawn::Press(uint16 Bit)
 {
+	// While a scroll is open the movement keys drive it instead: up and down
+	// move its cursor, and Shift or Space selects, as in TextWindowSelect.
+	if (AZztGameMode* Mode = GetMode())
+	{
+		if (Mode->IsScrollOpen())
+		{
+			if (Bit == Zzt::MaskUp)
+			{
+				Mode->ScrollMove(-1);
+			}
+			else if (Bit == Zzt::MaskDown)
+			{
+				Mode->ScrollMove(1);
+			}
+			else if (Bit == Zzt::MaskShift || Bit == Zzt::MaskShoot)
+			{
+				Mode->ScrollChoose();
+			}
+			return;
+		}
+	}
+
 	const int32 Index = FMath::FloorLog2(Bit);
 	PressedAt[Index] = GetWorld()->GetRealTimeSeconds();
 	ReleaseAt[Index] = 0.0;
@@ -121,7 +171,7 @@ void AZztPawn::Release(uint16 Bit)
 
 void AZztPawn::PushKeymask()
 {
-	AZztGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AZztGameMode>() : nullptr;
+	AZztGameMode* Mode = GetMode();
 	if (Mode && Mode->GetConnection())
 	{
 		Mode->GetConnection()->SendKeymask(HeldKeymask);

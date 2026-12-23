@@ -96,6 +96,38 @@ namespace
 		}
 	}
 
+	FZztProtocolEvent ParseEvent(const TSharedPtr<FJsonObject>& Obj)
+	{
+		FZztProtocolEvent Ev;
+		if (!Obj.IsValid())
+		{
+			return Ev;
+		}
+		Obj->TryGetStringField(TEXT("type"), Ev.Type);
+		Ev.StatId = static_cast<int32>(Num(Obj, TEXT("statId")));
+		Ev.PlayerStatId = static_cast<int32>(Num(Obj, TEXT("playerStatId"), -1));
+		Obj->TryGetStringField(TEXT("title"), Ev.Title);
+		if (const TArray<TSharedPtr<FJsonValue>>* Lines = Arr(Obj, TEXT("lines")))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *Lines)
+			{
+				Ev.Lines.Add(V->AsString());
+			}
+		}
+		return Ev;
+	}
+
+	void ParseEvents(const TSharedPtr<FJsonObject>& Obj, FZztFrame& Out)
+	{
+		if (const TArray<TSharedPtr<FJsonValue>>* Events = Arr(Obj, TEXT("events")))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *Events)
+			{
+				Out.Events.Add(ParseEvent(V->AsObject()));
+			}
+		}
+	}
+
 	void ParseSnapshot(const TSharedPtr<FJsonObject>& Obj, FZztFrame& Out)
 	{
 		Out.bSnapshot = true;
@@ -111,6 +143,7 @@ namespace
 		ParseCells(Arr(Obj, TEXT("screen")), Out.Cells);
 		ParseStats(Arr(Obj, TEXT("stats")), Out.Stats);
 		Out.bStatsFull = true;
+		ParseEvents(Obj, Out);
 	}
 
 	void ParseDiff(const TSharedPtr<FJsonObject>& Obj, FZztFrame& Out)
@@ -128,6 +161,7 @@ namespace
 			}
 		}
 		Obj->TryGetBoolField(TEXT("statsFull"), Out.bStatsFull);
+		ParseEvents(Obj, Out);
 		if (const TArray<TSharedPtr<FJsonValue>>* World = Arr(Obj, TEXT("world")))
 		{
 			for (const TSharedPtr<FJsonValue>& V : *World)
@@ -188,6 +222,17 @@ bool ZztProtocol::ParseFrame(const FString& Json, FZztFrame& Out, FString& OutTy
 		ParseDiff(Obj, Out);
 		return true;
 	}
+	if (OutType == TEXT("event"))
+	{
+		const TSharedPtr<FJsonObject>* Event = nullptr;
+		if (Obj->TryGetObjectField(TEXT("event"), Event))
+		{
+			Out.bBoardState = false;
+			Out.Events.Add(ParseEvent(*Event));
+			return true;
+		}
+		return false;
+	}
 	return false;
 }
 
@@ -211,5 +256,15 @@ FString ZztProtocol::InputMessage(int64 PlayerId, uint64 Seq, uint16 Keymask)
 	Obj->SetBoolField(TEXT("shift"), false);
 	Obj->SetNumberField(TEXT("key"), 0);
 	Obj->SetNumberField(TEXT("keymask"), Keymask);
+	return Write(Obj);
+}
+
+FString ZztProtocol::ScrollReplyMessage(int64 PlayerId, int32 StatId, const FString& Label)
+{
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("type"), TEXT("scrollReply"));
+	Obj->SetNumberField(TEXT("playerId"), static_cast<double>(PlayerId));
+	Obj->SetNumberField(TEXT("statId"), StatId);
+	Obj->SetStringField(TEXT("label"), Label);
 	return Write(Obj);
 }

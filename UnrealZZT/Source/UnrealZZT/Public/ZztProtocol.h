@@ -108,6 +108,17 @@ struct FZztWorldEvent
 	int32 Y = 0;
 };
 
+// A UI event (ProtocolEvent): scroll, sound, walkClick, transfer and others.
+// Only the fields this client reads are kept.
+struct FZztProtocolEvent
+{
+	FString Type;
+	int32 StatId = 0;
+	int32 PlayerStatId = -1; // a scroll's reader; -1 is the whole board
+	FString Title;
+	TArray<FString> Lines;
+};
+
 struct FZztPlayer
 {
 	int64 Id = 0;
@@ -124,6 +135,9 @@ struct FZztPlayer
 // whole state; a diff is what changed since the last message.
 struct FZztFrame
 {
+	// False for a lone "event" message, which carries Events and nothing of
+	// the board.
+	bool bBoardState = true;
 	bool bSnapshot = false;
 	int32 BoardId = 0;
 	int32 Tick = 0;
@@ -141,16 +155,22 @@ struct FZztFrame
 	bool bStatsFull = false;
 
 	TArray<FZztWorldEvent> World;
+	TArray<FZztProtocolEvent> Events;
 };
 
 namespace ZztProtocol
 {
 	// Parses one server message. OutType is its "type". Returns true when the
-	// message carries board state (snapshot, boardChange, diff) into Out.
+	// message is one this client reads: board state (snapshot, boardChange,
+	// diff), or a lone UI event ("event", with bBoardState false).
 	bool ParseFrame(const FString& Json, FZztFrame& Out, FString& OutType);
 
 	// The first message on the socket. Asks for the semantic fields.
 	FString JoinMessage(const FString& Name);
 
 	FString InputMessage(int64 PlayerId, uint64 Seq, uint16 Keymask);
+
+	// The answer to one scroll: the object's stat id and the hyperlink label
+	// chosen, or an empty label for a plain dismiss.
+	FString ScrollReplyMessage(int64 PlayerId, int32 StatId, const FString& Label);
 }
