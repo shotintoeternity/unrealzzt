@@ -38,6 +38,7 @@ public:
 	void SetOwnStatIdentity(uint32 Identity) { OwnStatIdentity = Identity; }
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void PossessedBy(AController* NewController) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 private:

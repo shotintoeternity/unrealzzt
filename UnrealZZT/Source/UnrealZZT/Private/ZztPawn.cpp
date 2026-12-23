@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/InputComponent.h"
 #include "Framework/Commands/InputChord.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
 #include "ZztBoard.h"
@@ -94,6 +95,21 @@ void AZztPawn::Tick(float DeltaSeconds)
 			const float Yaw = FMath::FixedTurn(Current.Yaw, FacingYaw, DeltaSeconds * 360.f);
 			Arm->SetRelativeRotation(FRotator(-5.f, Yaw, 0.f));
 		}
+	}
+}
+
+void AZztPawn::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	// Play is all keyboard, with the wheel for zoom, so the pointer is never
+	// captured: it stays visible and free to leave the game window.
+	if (APlayerController* Player = Cast<APlayerController>(NewController))
+	{
+		Player->bShowMouseCursor = true;
+		FInputModeGameAndUI Mode;
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		Mode.SetHideCursorDuringCapture(false);
+		Player->SetInputMode(Mode);
 	}
 }
 
