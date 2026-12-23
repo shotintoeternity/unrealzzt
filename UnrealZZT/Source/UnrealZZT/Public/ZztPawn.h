@@ -10,6 +10,22 @@ class UCameraComponent;
 class USpringArmComponent;
 struct FKey;
 
+// Where the player looks from.
+enum class EZztCameraMode : uint8
+{
+	// Above and behind the player's own stat, in perspective, following it.
+	Chase,
+	// Straight down on the whole board with no perspective, framed like the
+	// 80-column text screen: the board on the left three quarters, room for
+	// the sidebar on the right.
+	TopDown,
+	// The whole board from a corner, tilted, with no perspective: a model of
+	// the board on a table.
+	Isometric,
+	// At eye level among the glyphs, facing the way the player last moved.
+	FirstPerson,
+};
+
 UCLASS()
 class UNREALZZT_API AZztPawn : public APawn
 {
@@ -30,6 +46,9 @@ private:
 	class AZztGameMode* GetMode() const;
 	void PushKeymask();
 	void Zoom(float Direction);
+	void CycleCamera();
+	void ToggleFirstPerson();
+	void ApplyCameraMode();
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Root;
@@ -43,6 +62,13 @@ private:
 	void PressCommandKey(uint8 Key);
 	void Press(uint16 Bit);
 	void Release(uint16 Bit);
+
+	EZztCameraMode CameraMode = EZztCameraMode::Chase;
+	// The overhead view to return to when first person is turned off.
+	EZztCameraMode OverheadMode = EZztCameraMode::Chase;
+	// The direction the player last moved, as a yaw in degrees (0 is north).
+	float FacingYaw = 0.f;
+	float ChaseArmLength = 2400.f;
 
 	uint32 OwnStatIdentity = 0;
 	uint16 HeldKeymask = 0;

@@ -69,10 +69,102 @@ void AZztPawn::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	if (CameraMode == EZztCameraMode::TopDown || CameraMode == EZztCameraMode::Isometric)
+	{
+		// The screen's 80 columns: the 60-column board, then 20 for the
+		// sidebar, so the camera centers 10 squares east of the board's middle.
+		const float CenterX = (Zzt::BoardWidth + 1) * 0.5f + (CameraMode == EZztCameraMode::TopDown ? 10.f : 0.f);
+		const float CenterY = (Zzt::BoardHeight + 1) * 0.5f;
+		SetActorLocation(Mode->GetBoard()->GetActorTransform().TransformPosition(Mode->GetBoard()->BoardToWorld(CenterX, CenterY)));
+		return;
+	}
 	FVector Target;
 	if (Mode->GetBoard()->GetStatLocation(OwnStatIdentity, Target))
 	{
+		const FVector Step = Target - GetActorLocation();
+		if (Step.SizeSquared2D() > 1.f)
+		{
+			FacingYaw = Step.Rotation().Yaw;
+		}
 		SetActorLocation(Target);
+		if (CameraMode == EZztCameraMode::FirstPerson)
+		{
+			// Turn smoothly toward the way the player is walking.
+			const FRotator Current = Arm->GetRelativeRotation();
+			const float Yaw = FMath::FixedTurn(Current.Yaw, FacingYaw, DeltaSeconds * 360.f);
+			Arm->SetRelativeRotation(FRotator(-5.f, Yaw, 0.f));
+		}
+	}
+}
+
+void AZztPawn::CycleCamera()
+{
+	switch (CameraMode)
+	{
+	case EZztCameraMode::Chase:
+		CameraMode = EZztCameraMode::TopDown;
+		break;
+	case EZztCameraMode::TopDown:
+		CameraMode = EZztCameraMode::Isometric;
+		break;
+	default:
+		CameraMode = EZztCameraMode::Chase;
+		break;
+	}
+	OverheadMode = CameraMode;
+	ApplyCameraMode();
+}
+
+void AZztPawn::ToggleFirstPerson()
+{
+	CameraMode = CameraMode == EZztCameraMode::FirstPerson ? OverheadMode : EZztCameraMode::FirstPerson;
+	ApplyCameraMode();
+}
+
+void AZztPawn::ApplyCameraMode()
+{
+	Arm->SetRelativeLocation(FVector::ZeroVector);
+	if (CameraMode == EZztCameraMode::Isometric)
+	{
+		Arm->SetRelativeRotation(FRotator(-35.264f, 45.f, 0.f));
+		Arm->TargetArmLength = 30000.f;
+		Arm->bEnableCameraLag = false;
+		Camera->SetProjectionMode(ECameraProjectionMode::Orthographic);
+		Camera->SetOrthoWidth(70.f * AZztBoard::TileSize);
+		return;
+	}
+	if (CameraMode == EZztCameraMode::FirstPerson)
+	{
+		// Eye height a little above a creature's glyph; no arm, so the
+		// camera sits at the player.
+		Arm->SetRelativeLocation(FVector(0.f, 0.f, 0.55f * AZztBoard::TileSize));
+		Arm->SetRelativeRotation(FRotator(-5.f, FacingYaw, 0.f));
+		Arm->TargetArmLength = 0.f;
+		Arm->bEnableCameraLag = false;
+		Camera->SetProjectionMode(ECameraProjectionMode::Perspective);
+		Camera->SetFieldOfView(80.f);
+		return;
+	}
+	Camera->SetFieldOfView(60.f);
+	if (CameraMode == EZztCameraMode::TopDown)
+	{
+		if (Arm->TargetArmLength > 0.f && Arm->TargetArmLength < 10000.f)
+		{
+			ChaseArmLength = Arm->TargetArmLength;
+		}
+		Arm->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+		Arm->TargetArmLength = 20000.f;
+		Arm->bEnableCameraLag = false;
+		Camera->SetProjectionMode(ECameraProjectionMode::Orthographic);
+		// 80 columns of 2 m squares across the view.
+		Camera->SetOrthoWidth(80.f * AZztBoard::TileSize);
+	}
+	else
+	{
+		Arm->SetRelativeRotation(FRotator(-55.f, 0.f, 0.f));
+		Arm->TargetArmLength = ChaseArmLength;
+		Arm->bEnableCameraLag = true;
+		Camera->SetProjectionMode(ECameraProjectionMode::Perspective);
 	}
 }
 
@@ -95,6 +187,15 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	// Scroll keys: Enter selects a hyperlink or closes, as in the vanilla
 	// text window. Escape closes there too, but in the editor it also ends
 	// Play In Editor, so Backspace is offered alongside it.
+	// 3 (or V) switches between the chase camera and the classic top-down
+	// view, the same keys zztmmo's browser client uses for its 3D view.
+	BindPressed(PlayerInputComponent, EKeys::Three, [this]() { CycleCamera(); });
+	BindPressed(PlayerInputComponent, EKeys::NumPadThree, [this]() { CycleCamera(); });
+	BindPressed(PlayerInputComponent, EKeys::V, [this]() { CycleCamera(); });
+
+	// F stands up into first person and back, as in zztmmo's 3D view.
+	BindPressed(PlayerInputComponent, EKeys::F, [this]() { ToggleFirstPerson(); });
+
 	// M switches between the gray box and the photoreal DOS look.
 	BindPressed(PlayerInputComponent, EKeys::M, [this]()
 	{
@@ -213,5 +314,15 @@ void AZztPawn::PushKeymask()
 
 void AZztPawn::Zoom(float Direction)
 {
+	if (CameraMode == EZztCameraMode::FirstPerson)
+	{
+		Camera->SetFieldOfView(FMath::Clamp(Camera->FieldOfView + Direction * 5.f, 50.f, 110.f));
+		return;
+	}
+	if (CameraMode == EZztCameraMode::TopDown || CameraMode == EZztCameraMode::Isometric)
+	{
+		Camera->SetOrthoWidth(FMath::Clamp(Camera->OrthoWidth + Direction * 1000.f, 2000.f, 24000.f));
+		return;
+	}
 	Arm->TargetArmLength = FMath::Clamp(Arm->TargetArmLength + Direction * 300.f, 600.f, 9000.f);
 }
