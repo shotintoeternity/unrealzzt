@@ -279,6 +279,15 @@ void AZztView3D::Build()
 {
 	const int32 Cols = Zzt::BoardWidth;
 	const int32 Rows = Zzt::BoardHeight;
+	// index.ts: the board message is written at the bottom of the screen
+	// instead, so its cells are plain floor here rather than standing twice.
+	Text = ZztTextRuns::BoardText(Model);
+	SignGroups = ZztTextRuns::GroupSigns(Text.Signs);
+	TSet<int32> TextCells;
+	if (Text.bHasMessage)
+	{
+		TextCells.Append(Text.Message.Cells);
+	}
 	TArray<FZztCellShape> Shapes;
 	Shapes.SetNum(Cols * Rows);
 	for (int32 Y = 0; Y < Rows; ++Y)
@@ -286,7 +295,13 @@ void AZztView3D::Build()
 		for (int32 X = 0; X < Cols; ++X)
 		{
 			const FZztCell& Cell = Model.CellAt(X, Y);
-			Shapes[Y * Cols + X] = ZztClassify::Classify(Cell.Ch, Cell.Color, Cell.Element);
+			FZztCellShape Shape = ZztClassify::Classify(Cell.Ch, Cell.Color, Cell.Element);
+			if (Shape.Kind == EZztCellKind::Sprite && TextCells.Contains(Y * Cols + X))
+			{
+				Shape.Kind = EZztCellKind::Empty;
+				Shape.bOpaqueBg = false;
+			}
+			Shapes[Y * Cols + X] = Shape;
 		}
 	}
 	auto BlockAt = [&](int32 X, int32 Y) -> float

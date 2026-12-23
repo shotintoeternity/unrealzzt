@@ -15,6 +15,7 @@
 #include "GameFramework/Actor.h"
 #include "ZztBoardModel.h"
 #include "ZztClassify.h"
+#include "ZztTextRuns.h"
 #include "ZztView3D.generated.h"
 
 class UMaterialInstanceDynamic;
@@ -50,6 +51,12 @@ public:
 	void SetFog(float NearUnits, float FarUnits);
 
 	const FZztBoardModel& GetModel() const { return Model; }
+
+	// The board's words (text_runs.ts), found at the last rebuild: the board
+	// message is lifted out of the world and drawn as text by the HUD, and the
+	// sign the viewer stands at is read out.
+	const FZztBoardText& GetBoardText() const { return Text; }
+	const TArray<FZztSignGroup>& GetSignGroups() const { return SignGroups; }
 	UTexture2D* GetAtlas() const { return Atlas; }
 
 	virtual void BeginPlay() override;
@@ -102,6 +109,8 @@ private:
 	TObjectPtr<UTexture2D> Atlas;
 
 	FZztBoardModel Model;
+	FZztBoardText Text;
+	TArray<FZztSignGroup> SignGroups;
 	TMap<int32, FVector> Tints; // board cell index -> card background
 	TArray<FCard> Cards;
 	FQuads CardQuads;

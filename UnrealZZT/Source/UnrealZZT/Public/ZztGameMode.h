@@ -36,6 +36,9 @@ public:
 
 	// The player's latest sidebar numbers, once a frame has carried them.
 	const FZztHud* GetHud() const { return bHaveHud ? &LastHud : nullptr; }
+
+	// The room's players, from the latest frame that listed them.
+	const TArray<FZztPlayer>& GetRoster() const { return Roster; }
 	UZztConnection* GetConnection() const { return Connection; }
 
 	// The scroll on screen, if any, and the keys that answer it. Each close
@@ -73,6 +76,7 @@ private:
 
 	FZztScrollQueue Scrolls;
 	FZztHud LastHud;
+	TArray<FZztPlayer> Roster;
 	bool bHaveHud = false;
 	EZztPrompt Prompt = EZztPrompt::None;
 	FString PromptBuffer;

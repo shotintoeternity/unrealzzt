@@ -91,6 +91,7 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 		if (Frame.Players.Num() > 0)
 		{
 			View->SetRoster(Frame.Players);
+			Roster = Frame.Players;
 		}
 	}
 	if (Frame.bSnapshot && Frame.BoardId != LastBoardId)

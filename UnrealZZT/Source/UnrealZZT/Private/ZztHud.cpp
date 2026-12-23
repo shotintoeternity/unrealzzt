@@ -7,6 +7,7 @@
 #include "ZztGameMode.h"
 #include "ZztPawn.h"
 #include "ZztScroll.h"
+#include "ZztTextRuns.h"
 #include "ZztView3D.h"
 
 namespace
@@ -47,6 +48,50 @@ void AZztHud::DrawHUD()
 			{
 				const FZztCell& Cell = Model.CellAt(X, Y);
 				Screen.Set(X, Y, Cell.Ch, Cell.Color);
+			}
+		}
+	}
+	else
+	{
+		// main.ts drawScreen: in 3D the board columns are clear, except the
+		// board message the view lifted out of the scene, written where ZZT
+		// puts it so it reads as text.
+		const FZztBoardText& BoardText = View->GetBoardText();
+		if (BoardText.bHasMessage)
+		{
+			const FZztBoardModel& Model = View->GetModel();
+			for (int32 Index : BoardText.Message.Cells)
+			{
+				const FZztCell& Cell = Model.CellAt(Index % ZztTextRuns::Cols, Index / ZztTextRuns::Cols);
+				Screen.Set(Index % ZztTextRuns::Cols, Index / ZztTextRuns::Cols, Cell.Ch, Cell.Color);
+			}
+		}
+		// drawSignReadout: in first person, the sign you stand at (within 8,
+		// rows counting double) is read out along the bottom of the board,
+		// white on blue, up to three lines.
+		const UZztConnection* Connection = Mode->GetConnection();
+		int32 EyeX = -1;
+		int32 EyeY = -1;
+		if (Rig.bGhost)
+		{
+			EyeX = FMath::FloorToInt(Rig.GhostAt.X);
+			EyeY = FMath::FloorToInt(Rig.GhostAt.Z / FZztCameraRig::TileDepth);
+		}
+		else if (Connection && Connection->GetMyX() > 0)
+		{
+			EyeX = Connection->GetMyX() - 1;
+			EyeY = Connection->GetMyY() - 1;
+		}
+		const FZztSignGroup* Sign = (Rig.IsFirstPerson() && !Rig.bIsometric && EyeX >= 0)
+			? ZztTextRuns::SignInRange(View->GetSignGroups(), EyeX, EyeY, 8) : nullptr;
+		if (Sign)
+		{
+			const int32 Count = FMath::Min(Sign->Lines.Num(), 3);
+			const int32 Top = FZztTextScreen::Rows - Count;
+			for (int32 I = 0; I < Count; ++I)
+			{
+				const FString Line = Sign->Lines[I].Left(FZztTextScreen::BoardCols - 2);
+				Screen.Write(FMath::Max(0, (FZztTextScreen::BoardCols - Line.Len()) / 2), Top + I, 0x1F, Line);
 			}
 		}
 	}
@@ -108,6 +153,19 @@ void AZztHud::DrawHUD()
 	{
 		return;
 	}
+	// player_tint.ts playerTintCells: a white-on-blue ☻ standing where a
+	// player with a chosen colour stands is drawn on that colour, in white.
+	TMap<int32, FColor> Tints;
+	for (const FZztPlayer& Player : Mode->GetRoster())
+	{
+		if (Player.X <= 0 || Player.Y <= 0 || Player.X > FZztTextScreen::BoardCols || Player.Color.Len() != 7 || Player.Color[0] != TEXT('#'))
+		{
+			continue;
+		}
+		const FColor Tint = FColor::FromHex(Player.Color);
+		Tints.Add((Player.Y - 1) * FZztTextScreen::Cols + (Player.X - 1), Tint);
+	}
+
 	const float CellW = Canvas->ClipX / FZztTextScreen::Cols;
 	const float CellH = Canvas->ClipY / FZztTextScreen::Rows;
 	for (int32 Y = 0; Y < FZztTextScreen::Rows; ++Y)
@@ -123,12 +181,20 @@ void AZztHud::DrawHUD()
 			}
 			const float X0 = FMath::FloorToFloat(X * CellW);
 			const float X1 = FMath::FloorToFloat((X + 1) * CellW);
-			DrawRect(FLinearColor(Ega[(Cell.Color >> 4) & 0x0F]), X0, Y0, X1 - X0, Y1 - Y0);
+			FColor Background = Ega[(Cell.Color >> 4) & 0x0F];
+			FColor Foreground = Ega[Cell.Color & 0x0F];
+			const FColor* Tint = Tints.Find(Y * FZztTextScreen::Cols + X);
+			if (Tint && Cell.Ch == 0x02 && Cell.Color == 0x1F)
+			{
+				Background = *Tint;
+				Foreground = Ega[0x0F];
+			}
+			DrawRect(FLinearColor(Background), X0, Y0, X1 - X0, Y1 - Y0);
 			// The glyph's cell of the 32x8 atlas, white ink tinted to the
 			// foreground.
 			const FVector2D UV0((Cell.Ch % 32) / 32.f, (Cell.Ch / 32) / 8.f);
 			const FVector2D UV1(UV0.X + 1.f / 32.f, UV0.Y + 1.f / 8.f);
-			FCanvasTileItem Glyph(FVector2D(X0, Y0), AtlasResource, FVector2D(X1 - X0, Y1 - Y0), UV0, UV1, FLinearColor(Ega[Cell.Color & 0x0F]));
+			FCanvasTileItem Glyph(FVector2D(X0, Y0), AtlasResource, FVector2D(X1 - X0, Y1 - Y0), UV0, UV1, FLinearColor(Foreground));
 			Glyph.BlendMode = SE_BLEND_Translucent;
 			Canvas->DrawItem(Glyph);
 		}
