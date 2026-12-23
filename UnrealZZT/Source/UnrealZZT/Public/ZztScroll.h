@@ -33,6 +33,11 @@ struct FZztScroll
 	// Whether the cursor has moved since the window opened: only then does a
 	// hyperlink line put its prompt in the title (modal.ts resolveTitle).
 	bool bMoved = false;
+	// A window this client opened (a picker, a result), not a server scroll:
+	// it owes no reply, and Enter on a hyperlink hands its label to OnSelect.
+	TFunction<void(const FString&)> OnSelect;
+	// Enter on a non-link line does not dismiss a picker that needs an answer.
+	bool bRequireSelection = false;
 };
 
 // The answer the server is owed for one scroll. An empty label is a plain
@@ -52,6 +57,11 @@ public:
 
 	// Queues a window that owes no reply: help, a save result.
 	void OfferWindow(const FString& Title, const TArray<FString>& Lines, bool bViewingFile);
+
+	// main.ts openSelectList: Entries become "!entry;entry" lines below the
+	// header, the cursor on the first entry; picking one calls OnPick.
+	void OfferSelectList(const FString& Title, const TArray<FString>& Entries, TFunction<void(const FString&)> OnPick,
+		const TArray<FString>& Header = TArray<FString>());
 
 	bool IsOpen() const { return Queue.Num() > 0; }
 	const FZztScroll* Current() const { return Queue.Num() > 0 ? &Queue[0] : nullptr; }

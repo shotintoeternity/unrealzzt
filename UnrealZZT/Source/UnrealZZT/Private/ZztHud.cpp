@@ -149,8 +149,11 @@ void AZztHud::DrawHUD()
 	case EZztPrompt::Chat:
 		Screen.DrawChat(Mode->GetChatHistory(), Mode->GetPromptBuffer());
 		break;
-	case EZztPrompt::QuitYesNo:
-		Screen.DrawYesNo(TEXT("End this game? "), bBlinkOn);
+	case EZztPrompt::YesNo:
+		Screen.DrawYesNo(Mode->GetPromptMessage(), bBlinkOn);
+		break;
+	case EZztPrompt::PopupEntry:
+		Screen.DrawPopupEntry(Mode->GetPromptMessage(), Mode->GetPromptBuffer());
 		break;
 	case EZztPrompt::SaveName:
 		Screen.DrawEntry(TEXT("Save game:"), Mode->GetPromptBuffer(), 8, TEXT(".SAV"));

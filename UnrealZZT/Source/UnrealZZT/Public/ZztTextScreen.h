@@ -45,6 +45,9 @@ public:
 
 	// modal.ts: SidebarPromptYesNo and SidebarPromptString.
 	void DrawYesNo(const FString& Message, bool bCursorOn);
+	// renderPopupEntry: the six-row red box at 3,18, the question centred on
+	// row 19, the field on row 22.
+	void DrawPopupEntry(const FString& Question, const FString& Buffer);
 	void DrawEntry(const FString& Label, const FString& Buffer, int32 Width, const FString& Suffix);
 
 	// modal.ts textWindowWrap: words wrapped to Width, long words split.

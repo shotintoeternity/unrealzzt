@@ -150,6 +150,8 @@ struct FZztPlayer
 	int32 Health = 0;
 	FString Name;
 	FString Color;
+	FString Handle;
+	bool bHasProfile = false;
 };
 
 // The board state one message carries. A snapshot (or board change) is the
@@ -181,11 +183,24 @@ struct FZztFrame
 	bool bHasHud = false;
 	FZztHud Hud;
 
-	// A "chat" message: one line of the room's global chat.
+	// A "chat" message: one line of the room's global chat. A private message
+	// arrives the same way with bChatPrivate (and bChatOutgoing for the copy
+	// of one this player sent, addressed to ChatTo).
 	bool bHasChat = false;
 	FString ChatFrom;
 	FString ChatText;
 	int64 ChatPlayerId = 0;
+	bool bChatPrivate = false;
+	bool bChatOutgoing = false;
+	FString ChatTo;
+
+	// A one-line answer from the server to a request (blockResult,
+	// privateMessageResult): shown in a window when Show is set.
+	FString ResultType;
+	FString ResultText;
+	bool bResultShow = false;
+	int64 ResultPlayerId = 0;
+	bool bResultFlag = false; // blockResult: blocked
 };
 
 namespace ZztProtocol
@@ -208,6 +223,8 @@ namespace ZztProtocol
 
 	// A line of global chat.
 	FString ChatMessage(const FString& Text);
+	FString PrivateMessage(int64 ToPlayerId, const FString& Text);
+	FString BlockMessage(int64 TargetPlayerId, bool bBlocked);
 
 	// The answer to a quitPrompt ("End this game?").
 	FString QuitReplyMessage(int64 PlayerId, bool bQuit);

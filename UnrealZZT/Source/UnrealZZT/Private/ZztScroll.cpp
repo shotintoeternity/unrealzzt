@@ -74,6 +74,33 @@ void FZztScrollQueue::OfferWindow(const FString& Title, const TArray<FString>& L
 	Window.bViewingFile = bViewingFile;
 }
 
+void FZztScrollQueue::OfferSelectList(const FString& Title, const TArray<FString>& Entries, TFunction<void(const FString&)> OnPick,
+	const TArray<FString>& Header)
+{
+	if (Entries.Num() == 0)
+	{
+		return;
+	}
+	TArray<FString> Lines = Header;
+	for (const FString& Entry : Entries)
+	{
+		Lines.Add(FString::Printf(TEXT("!%s;%s"), *Entry, *Entry));
+	}
+	// The picker opens in front of anything queued: it is the answer to the
+	// key the player just pressed.
+	FZztScroll Window;
+	Window.Title = Title;
+	Window.RawLines = Lines;
+	for (const FString& Raw : Lines)
+	{
+		Window.Lines.Add(FZztScrollLine::Parse(Raw));
+	}
+	Window.Cursor = Header.Num();
+	Window.OnSelect = MoveTemp(OnPick);
+	Window.bRequireSelection = Header.Num() > 0;
+	Queue.Insert(MoveTemp(Window), 0);
+}
+
 void FZztScrollQueue::MoveCursor(int32 Delta)
 {
 	if (Queue.Num() == 0)
@@ -90,6 +117,25 @@ FZztScrollReply FZztScrollQueue::Choose()
 	const FZztScroll* Scroll = Current();
 	if (!Scroll)
 	{
+		return FZztScrollReply();
+	}
+	if (Scroll->OnSelect)
+	{
+		// A local picker: a link hands its label back here; anything else
+		// closes, unless the picker needs an answer.
+		const bool bOnLink = Scroll->Lines.IsValidIndex(Scroll->Cursor) && Scroll->Lines[Scroll->Cursor].bHyperlink;
+		if (!bOnLink)
+		{
+			if (!Scroll->bRequireSelection)
+			{
+				Queue.RemoveAt(0);
+			}
+			return FZztScrollReply();
+		}
+		const FString Label = Scroll->Lines[Scroll->Cursor].Label;
+		TFunction<void(const FString&)> Pick = Scroll->OnSelect;
+		Queue.RemoveAt(0);
+		Pick(Label);
 		return FZztScrollReply();
 	}
 	FString Label;

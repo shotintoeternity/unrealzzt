@@ -407,3 +407,38 @@ void FZztTextScreen::DrawChat(const TArray<FString>& History, const FString& Buf
 	Lines.Add(Last);
 	DrawTextWindow(TEXT("Global Chat"), Lines, Lines.Num());
 }
+
+void FZztTextScreen::DrawPopupEntry(const FString& Question, const FString& Buffer)
+{
+	const FString InnerEmpty = Repeat(TEXT(' '), TwW - 5);
+	const FString InnerLine = Repeat(static_cast<TCHAR>(0xCD), TwW - 5);
+	const FString Rows[6] = {
+		Bytes({0xC6, 0xD1}) + InnerLine + Bytes({0xD1, 0xB5}),
+		TEXT(" ") + Bytes({0xB3}) + InnerEmpty + Bytes({0xB3}) + TEXT(" "),
+		TEXT(" ") + Bytes({0xC6}) + InnerLine + Bytes({0xB5}) + TEXT(" "),
+		TEXT(" ") + Bytes({0xB3}) + InnerEmpty + Bytes({0xB3}) + TEXT(" "),
+		TEXT(" ") + Bytes({0xB3}) + InnerEmpty + Bytes({0xB3}) + TEXT(" "),
+		Bytes({0xC6, 0xCF}) + InnerLine + Bytes({0xCF, 0xB5}),
+	};
+	const int32 PopupX = 3;
+	const int32 PopupY = 18;
+	const uint8 PopupColor = 0x4F;
+	for (int32 I = 0; I < 6; ++I)
+	{
+		Write(PopupX, PopupY + I, PopupColor, Rows[I]);
+	}
+	Write(PopupX + 1 + (TwW - Question.Len()) / 2, PopupY + 1, PopupColor, Question);
+	// promptField(10, 22, arrow 0x4f, text 0x4e, width 34).
+	const int32 FieldX = 10;
+	const int32 FieldY = 22;
+	const int32 Width = TwW - 16;
+	for (int32 I = 0; I < Width; ++I)
+	{
+		Write(FieldX + I, FieldY, 0x4E, TEXT(" "));
+		Write(FieldX + I, FieldY - 1, PopupColor, TEXT(" "));
+	}
+	Write(FieldX + Width, FieldY - 1, PopupColor, TEXT(" "));
+	const uint8 CursorColor = static_cast<uint8>((PopupColor / 0x10) * 16 + 0x0F);
+	Write(FieldX + Buffer.Len(), FieldY - 1, CursorColor, Bytes({0x1F}));
+	Write(FieldX, FieldY, 0x4E, Buffer);
+}

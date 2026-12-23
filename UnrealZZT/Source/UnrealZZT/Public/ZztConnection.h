@@ -38,6 +38,8 @@ public:
 	void SendScrollReply(int32 StatId, const FString& Label);
 	void SendQuitReply(bool bQuit);
 	void SendChat(const FString& Text);
+	// Raw JSON from ZztProtocol, for the requests that carry no game input.
+	void SendRaw(const FString& Json);
 	void SendSaveFilename(const FString& Name);
 
 	// After the room has dropped this player (a "quit" event): join again.

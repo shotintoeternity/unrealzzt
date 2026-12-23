@@ -44,6 +44,8 @@ namespace
 		P.Health = static_cast<int32>(Num(Obj, TEXT("health")));
 		Obj->TryGetStringField(TEXT("name"), P.Name);
 		Obj->TryGetStringField(TEXT("color"), P.Color);
+		Obj->TryGetStringField(TEXT("handle"), P.Handle);
+		Obj->TryGetBoolField(TEXT("hasProfile"), P.bHasProfile);
 		return P;
 	}
 
@@ -264,6 +266,38 @@ bool ZztProtocol::ParseFrame(const FString& Json, FZztFrame& Out, FString& OutTy
 		Out.ChatPlayerId = static_cast<int64>(Num(Obj, TEXT("playerId")));
 		return true;
 	}
+	if (OutType == TEXT("privateMessage"))
+	{
+		Out.bBoardState = false;
+		Out.bHasChat = true;
+		Out.bChatPrivate = true;
+		Obj->TryGetStringField(TEXT("from"), Out.ChatFrom);
+		Obj->TryGetStringField(TEXT("text"), Out.ChatText);
+		Obj->TryGetStringField(TEXT("to"), Out.ChatTo);
+		Obj->TryGetBoolField(TEXT("outgoing"), Out.bChatOutgoing);
+		Out.ChatPlayerId = static_cast<int64>(Num(Obj, TEXT("fromId")));
+		return true;
+	}
+	if (OutType == TEXT("blockResult") || OutType == TEXT("privateMessageResult"))
+	{
+		Out.bBoardState = false;
+		Out.ResultType = OutType;
+		Obj->TryGetStringField(TEXT("text"), Out.ResultText);
+		Out.ResultPlayerId = static_cast<int64>(Num(Obj, TEXT("playerId")));
+		if (OutType == TEXT("blockResult"))
+		{
+			Obj->TryGetBoolField(TEXT("blocked"), Out.bResultFlag);
+			Out.bResultShow = true;
+		}
+		else
+		{
+			// handlePrivateResultMessage: only a failed delivery is shown.
+			bool bDelivered = false;
+			Obj->TryGetBoolField(TEXT("delivered"), bDelivered);
+			Out.bResultShow = !bDelivered;
+		}
+		return true;
+	}
 	if (OutType == TEXT("event"))
 	{
 		const TSharedPtr<FJsonObject>* Event = nullptr;
@@ -334,5 +368,23 @@ FString ZztProtocol::ChatMessage(const FString& Text)
 	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
 	Obj->SetStringField(TEXT("type"), TEXT("chat"));
 	Obj->SetStringField(TEXT("text"), Text);
+	return Write(Obj);
+}
+
+FString ZztProtocol::PrivateMessage(int64 ToPlayerId, const FString& Text)
+{
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("type"), TEXT("privateMessage"));
+	Obj->SetNumberField(TEXT("playerId"), static_cast<double>(ToPlayerId));
+	Obj->SetStringField(TEXT("text"), Text);
+	return Write(Obj);
+}
+
+FString ZztProtocol::BlockMessage(int64 TargetPlayerId, bool bBlocked)
+{
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("type"), TEXT("block"));
+	Obj->SetNumberField(TEXT("playerId"), static_cast<double>(TargetPlayerId));
+	Obj->SetBoolField(TEXT("blocked"), bBlocked);
 	return Write(Obj);
 }

@@ -133,6 +133,14 @@ void UZztConnection::SendChat(const FString& Text)
 	}
 }
 
+void UZztConnection::SendRaw(const FString& Json)
+{
+	if (IsConnected())
+	{
+		Socket->Send(Json);
+	}
+}
+
 void UZztConnection::SendSaveFilename(const FString& Name)
 {
 	if (IsConnected() && PlayerId != 0)

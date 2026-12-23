@@ -121,16 +121,38 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 	}
 	if (Frame.bHasChat)
 	{
-		// handleChatMessage: kept to the last 50, the newest on the bottom row
-		// for five seconds.
-		const FString Line = FString::Printf(TEXT("<%s> %s"), *Frame.ChatFrom, *Frame.ChatText);
-		ChatHistory.Add(Line);
-		if (ChatHistory.Num() > 50)
+		// chatLineText: "<from> text", or "[PM from x] text" / "[PM to y] text".
+		FString Line;
+		if (Frame.bChatPrivate)
 		{
-			ChatHistory.RemoveAt(0);
+			Line = Frame.bChatOutgoing
+				? FString::Printf(TEXT("[PM to %s] %s"), Frame.ChatTo.IsEmpty() ? TEXT("player") : *Frame.ChatTo, *Frame.ChatText)
+				: FString::Printf(TEXT("[PM from %s] %s"), Frame.ChatFrom.IsEmpty() ? TEXT("player") : *Frame.ChatFrom, *Frame.ChatText);
 		}
-		ChatLine = Line;
-		ChatLineUntil = GetWorld()->GetRealTimeSeconds() + 5.0;
+		else
+		{
+			Line = FString::Printf(TEXT("<%s> %s"), *Frame.ChatFrom, *Frame.ChatText);
+		}
+		AddChatLine(Line, Frame.ChatFrom, Frame.ChatPlayerId);
+	}
+	if (!Frame.ResultType.IsEmpty())
+	{
+		if (Frame.ResultType == TEXT("blockResult"))
+		{
+			if (Frame.bResultFlag)
+			{
+				BlockedIds.Add(Frame.ResultPlayerId);
+			}
+			else
+			{
+				BlockedIds.Remove(Frame.ResultPlayerId);
+			}
+		}
+		if (Frame.bResultShow)
+		{
+			const FString Title = Frame.ResultType == TEXT("blockResult") ? TEXT("Players") : TEXT("Private Message");
+			Scrolls.OfferWindow(Title, {FString(), TEXT("  ") + Frame.ResultText, FString()}, true);
+		}
 	}
 	for (const FZztProtocolEvent& Event : Frame.Events)
 	{
@@ -186,9 +208,16 @@ void AZztGameMode::HandleEvent(const FZztProtocolEvent& Event)
 	}
 	else if (Event.Type == TEXT("quitPrompt"))
 	{
+		// GamePromptEndPlay's SidebarPromptYesNo("End this game? ").
 		if (IsMine(Event))
 		{
-			Prompt = EZztPrompt::QuitYesNo;
+			OpenYesNo(TEXT("End this game? "), [this](bool bYes)
+			{
+				if (Connection)
+				{
+					Connection->SendQuitReply(bYes);
+				}
+			});
 		}
 	}
 	else if (Event.Type == TEXT("quit"))
@@ -204,6 +233,156 @@ void AZztGameMode::HandleEvent(const FZztProtocolEvent& Event)
 			Connection->Rejoin();
 		}
 	}
+}
+
+void AZztGameMode::AddChatLine(const FString& Line, const FString& From, int64 PlayerId)
+{
+	// handleChatMessage: kept to the last 50, the newest on the bottom row
+	// for five seconds.
+	ChatHistory.Add(Line);
+	ChatEntries.Add({From, PlayerId});
+	if (ChatHistory.Num() > 50)
+	{
+		ChatHistory.RemoveAt(0);
+		ChatEntries.RemoveAt(0);
+	}
+	ChatLine = Line;
+	ChatLineUntil = GetWorld()->GetRealTimeSeconds() + 5.0;
+}
+
+void AZztGameMode::OpenYesNo(const FString& Message, TFunction<void(bool)> OnAnswer)
+{
+	Prompt = EZztPrompt::YesNo;
+	PromptMessage = Message;
+	YesNoAnswer = MoveTemp(OnAnswer);
+}
+
+void AZztGameMode::OpenPopupEntry(const FString& Question, TFunction<void(const FString*)> OnSubmit)
+{
+	Prompt = EZztPrompt::PopupEntry;
+	PromptMessage = Question;
+	PromptBuffer.Reset();
+	EntrySubmit = MoveTemp(OnSubmit);
+}
+
+void AZztGameMode::PopupChar(TCHAR Ch)
+{
+	// entryKey "any": printable ASCII, up to POPUP_FIELD_WIDTH (50 - 16).
+	if (Ch >= TEXT(' ') && Ch < 0x7F && PromptBuffer.Len() < 34)
+	{
+		PromptBuffer.AppendChar(Ch);
+	}
+}
+
+void AZztGameMode::OpenPlayers()
+{
+	if (Prompt != EZztPrompt::None || Scrolls.IsOpen())
+	{
+		return;
+	}
+	// blocks.ts blockCandidates: the roster by arrival (id), then people known
+	// only from chat, newest first; never this player, never an id of 0.
+	struct FCandidate
+	{
+		int64 Id = 0;
+		FString Name;
+		FString Handle;
+		bool bHasProfile = false;
+		bool bHere = false;
+		bool bBlocked = false;
+	};
+	const int64 Self = Connection ? Connection->GetPlayerId() : 0;
+	TArray<FCandidate> Candidates;
+	TSet<int64> Seen;
+	TArray<FZztPlayer> Arrived = Roster;
+	Arrived.Sort([](const FZztPlayer& A, const FZztPlayer& B) { return A.Id < B.Id; });
+	for (const FZztPlayer& Player : Arrived)
+	{
+		if (Player.Id == 0 || Player.Id == Self || Seen.Contains(Player.Id))
+		{
+			continue;
+		}
+		Seen.Add(Player.Id);
+		const FString Name = Player.Name.TrimStartAndEnd();
+		Candidates.Add({Player.Id, Name.IsEmpty() ? TEXT("player") : Name, Player.Handle.TrimStartAndEnd(), Player.bHasProfile, true, BlockedIds.Contains(Player.Id)});
+	}
+	for (int32 I = ChatEntries.Num() - 1; I >= 0; --I)
+	{
+		const FChatEntry& Entry = ChatEntries[I];
+		if (Entry.PlayerId == 0 || Entry.PlayerId == Self || Seen.Contains(Entry.PlayerId))
+		{
+			continue;
+		}
+		Seen.Add(Entry.PlayerId);
+		const FString Name = Entry.From.TrimStartAndEnd();
+		Candidates.Add({Entry.PlayerId, Name.IsEmpty() ? TEXT("player") : Name, FString(), false, false, BlockedIds.Contains(Entry.PlayerId)});
+	}
+	if (Candidates.Num() == 0)
+	{
+		Scrolls.OfferWindow(TEXT("Players"), {FString(), TEXT("  Nobody else is here and nobody else has"), TEXT("  said anything yet."), FString()}, true);
+		return;
+	}
+	// blockRowLabel: the id makes two players called "bob" two rows.
+	TMap<FString, FCandidate> ByLabel;
+	TArray<FString> Labels;
+	for (const FCandidate& Candidate : Candidates)
+	{
+		FString Label = Candidate.Handle.IsEmpty()
+			? FString::Printf(TEXT("%s #%lld"), *Candidate.Name, Candidate.Id)
+			: FString::Printf(TEXT("@%s #%lld"), *Candidate.Handle, Candidate.Id);
+		if (Candidate.bBlocked)
+		{
+			Label += TEXT(" [blocked]");
+		}
+		else if (Candidate.bHasProfile)
+		{
+			Label += TEXT(" [profile]");
+		}
+		else if (!Candidate.bHere)
+		{
+			Label += TEXT(" (elsewhere)");
+		}
+		Label = Label.Left(40);
+		if (!ByLabel.Contains(Label))
+		{
+			Labels.Add(Label);
+			ByLabel.Add(Label, Candidate);
+		}
+	}
+	const TArray<FString> Header = {FString(), TEXT("  Choose someone to block or unblock."), TEXT("  Blocking only changes what YOU hear."), FString()};
+	Scrolls.OfferSelectList(TEXT("Players"), Labels, [this, ByLabel](const FString& Picked)
+	{
+		const FCandidate* Candidate = ByLabel.Find(Picked);
+		if (!Candidate)
+		{
+			return;
+		}
+		const FCandidate Target = *Candidate;
+		const FString BlockVerb = Target.bBlocked ? TEXT("Unblock") : TEXT("Block");
+		TArray<FString> Choices = {TEXT("Private message"), BlockVerb};
+		Scrolls.OfferSelectList(TEXT("Players"), Choices, [this, Target, BlockVerb](const FString& Choice)
+		{
+			if (Choice == TEXT("Private message"))
+			{
+				const FString Label = Target.Handle.IsEmpty() ? Target.Name : TEXT("@") + Target.Handle;
+				OpenPopupEntry(FString::Printf(TEXT("PM %s:"), *Label), [this, Target](const FString* Text)
+				{
+					if (Text && Connection)
+					{
+						Connection->SendRaw(ZztProtocol::PrivateMessage(Target.Id, *Text));
+					}
+				});
+				return;
+			}
+			OpenYesNo(FString::Printf(TEXT("%s %s? "), *BlockVerb, *Target.Name), [this, Target](bool bYes)
+			{
+				if (bYes && Connection)
+				{
+					Connection->SendRaw(ZztProtocol::BlockMessage(Target.Id, !Target.bBlocked));
+				}
+			});
+		});
+	}, Header);
 }
 
 void AZztGameMode::OpenChat()
@@ -270,16 +449,40 @@ bool AZztGameMode::PromptKey(const FKey& Key)
 		}
 		return true;
 	}
-	if (Prompt == EZztPrompt::QuitYesNo)
+	if (Prompt == EZztPrompt::YesNo)
 	{
 		// modal.ts yesNoKey: Y answers yes; N or Escape answers no.
 		if (Key == EKeys::Y || Key == EKeys::N || Key == EKeys::Escape)
 		{
-			if (Connection)
-			{
-				Connection->SendQuitReply(Key == EKeys::Y);
-			}
 			Prompt = EZztPrompt::None;
+			TFunction<void(bool)> Answer = MoveTemp(YesNoAnswer);
+			if (Answer)
+			{
+				Answer(Key == EKeys::Y);
+			}
+		}
+		return true;
+	}
+	if (Prompt == EZztPrompt::PopupEntry)
+	{
+		// entryKey: Enter submits, Escape submits nothing; characters come
+		// from FZztCharInput.
+		if (Key == EKeys::Enter || Key == EKeys::Escape)
+		{
+			Prompt = EZztPrompt::None;
+			TFunction<void(const FString*)> Submit = MoveTemp(EntrySubmit);
+			const FString Text = PromptBuffer;
+			if (Submit)
+			{
+				Submit(Key == EKeys::Enter ? &Text : nullptr);
+			}
+		}
+		else if (Key == EKeys::BackSpace || Key == EKeys::Left)
+		{
+			if (PromptBuffer.Len() > 0)
+			{
+				PromptBuffer.LeftChopInline(1);
+			}
 		}
 		return true;
 	}

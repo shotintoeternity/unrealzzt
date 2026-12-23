@@ -6,10 +6,19 @@
 bool FZztCharInput::HandleKeyCharEvent(FSlateApplication& SlateApp, const FCharacterEvent& InCharacterEvent)
 {
 	AZztGameMode* Game = Mode.Get();
-	if (!Game || Game->GetPrompt() != EZztPrompt::Chat)
+	if (!Game)
 	{
 		return false;
 	}
-	Game->ChatChar(InCharacterEvent.GetCharacter());
-	return true;
+	if (Game->GetPrompt() == EZztPrompt::Chat)
+	{
+		Game->ChatChar(InCharacterEvent.GetCharacter());
+		return true;
+	}
+	if (Game->GetPrompt() == EZztPrompt::PopupEntry)
+	{
+		Game->PopupChar(InCharacterEvent.GetCharacter());
+		return true;
+	}
+	return false;
 }

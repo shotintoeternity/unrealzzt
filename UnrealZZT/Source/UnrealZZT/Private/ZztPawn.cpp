@@ -242,6 +242,16 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	BindPressed(PlayerInputComponent, EKeys::H, [this]() { PressCommandKey('H'); });
 	BindPressed(PlayerInputComponent, EKeys::Q, [this]() { PressCommandKey('Q'); });
 
+	// L opens the Players window (client-side, like C).
+	BindPressed(PlayerInputComponent, EKeys::L, [this]()
+	{
+		AZztGameMode* M = GetMode();
+		if (M && !PromptHasKeys())
+		{
+			M->OpenPlayers();
+		}
+	});
+
 	// C opens Global Chat (client-side; it never reaches the engine).
 	BindPressed(PlayerInputComponent, EKeys::C, [this]()
 	{

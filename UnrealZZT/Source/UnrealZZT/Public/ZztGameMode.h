@@ -16,9 +16,10 @@ class AZztView3D;
 enum class EZztPrompt : uint8
 {
 	None,
-	QuitYesNo, // GamePromptEndPlay: "End this game? "
-	SaveName,  // SidebarPromptString("Save game:", ".SAV", 8, alphanumeric)
-	Chat,      // the Global Chat window (zztmmo's C)
+	YesNo,       // SidebarPromptYesNo: "End this game? ", "Block bob? "
+	SaveName,    // SidebarPromptString("Save game:", ".SAV", 8, alphanumeric)
+	Chat,        // the Global Chat window (zztmmo's C)
+	PopupEntry,  // PopupPromptString: a question over a red box ("PM bob:")
 };
 class UZztConnection;
 
@@ -53,6 +54,16 @@ public:
 	EZztPrompt GetPrompt() const { return Prompt; }
 	bool IsPromptOpen() const { return Prompt != EZztPrompt::None; }
 	const FString& GetPromptBuffer() const { return PromptBuffer; }
+	// The question a yes/no or popup prompt asks.
+	const FString& GetPromptMessage() const { return PromptMessage; }
+	void OpenYesNo(const FString& Message, TFunction<void(bool)> OnAnswer);
+	// OnSubmit gets the text, or null when the player pressed Escape.
+	void OpenPopupEntry(const FString& Question, TFunction<void(const FString*)> OnSubmit);
+	// A character typed into a popup entry (any printable, PopupPromptString).
+	void PopupChar(TCHAR Ch);
+
+	// L: the Players window (main.ts openBlockWindow).
+	void OpenPlayers();
 	// A key typed while a prompt is open; returns whether the prompt took it.
 	bool PromptKey(const FKey& Key);
 	// Whether a prompt took a key this frame, so the key's own binding (which
@@ -92,6 +103,17 @@ private:
 	bool bPaused = false;
 	uint64 TakenFrame = 0;
 	TArray<FString> ChatHistory;
+	struct FChatEntry
+	{
+		FString From;
+		int64 PlayerId = 0;
+	};
+	TArray<FChatEntry> ChatEntries;
+	TSet<int64> BlockedIds;
+	FString PromptMessage;
+	TFunction<void(bool)> YesNoAnswer;
+	TFunction<void(const FString*)> EntrySubmit;
+	void AddChatLine(const FString& Line, const FString& From, int64 PlayerId);
 	FString ChatLine;
 	double ChatLineUntil = 0.0;
 	// The C that opened the window also arrives as a typed character.
