@@ -8,6 +8,10 @@ param([string]$Action = "status")
 $name = "ZztServer"
 $dir = "C:\work\zzt-server"
 $log = "C:\work\zzt-server.log"
+# Where it listens: localhost unless C:\work\server-addr.txt says otherwise
+# (the Azure box sets 0.0.0.0:8080, behind a security group open to one IP).
+$addr = "127.0.0.1:8080"
+if (Test-Path C:\work\server-addr.txt) { $addr = (Get-Content C:\work\server-addr.txt -TotalCount 1).Trim() }
 
 function Stop-Server {
     Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
@@ -20,13 +24,15 @@ switch ($Action) {
         if (-not (Test-Path "$dir\run-server.cmd")) { Write-Output "no server bundle in $dir"; exit 2 }
         Stop-Server
         Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
-        $action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c `"$dir\run-server.cmd`" > $log 2>&1" -WorkingDirectory $dir
+        # The flags of run-server.cmd, with the address above.
+        $command = "zzt-server.exe -addr $addr -world TOWN -worlds . -help help -web web -saves `"`" -autosave 0 > $log 2>&1"
+        $action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c $command" -WorkingDirectory $dir
         $trigger = New-ScheduledTaskTrigger -AtStartup
         $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
         $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries
         Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
         Start-ScheduledTask -TaskName $name
-        Write-Output "installed and started $name"
+        Write-Output "installed and started $name on $addr"
     }
     "start" { Start-ScheduledTask -TaskName $name; Write-Output "started $name" }
     "stop" { Stop-Server; Write-Output "stopped $name" }

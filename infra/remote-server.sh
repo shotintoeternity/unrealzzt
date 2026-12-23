@@ -13,12 +13,12 @@ case "${1:-status}" in
 update)
 	[ -d "$here/../dist/zzt-server-windows" ] || { echo "no bundle: run infra/build-server-bundle.sh" >&2; exit 2; }
 	"$here/push.sh"
+	src=$(aws s3 presign s3://unrealzzt-handoff-EXAMPLE/src/unrealzzt.zip --expires-in 3600)
+	srv=$(aws s3 presign s3://unrealzzt-handoff-EXAMPLE/src/zzt-server-windows.zip --expires-in 3600)
 	"$here/remote.sh" "
-\$aws = 'C:\Program Files\Amazon\AWSCLIV2\aws.exe'
-\$bucket = 's3://unrealzzt-handoff-EXAMPLE'
-& \$aws s3 cp --quiet \"\$bucket/src/unrealzzt.zip\" C:\setup\unrealzzt.zip
+Invoke-WebRequest -UseBasicParsing -Uri '$src' -OutFile C:\setup\unrealzzt.zip
 Expand-Archive -Force C:\setup\unrealzzt.zip C:\work\unrealzzt
-& \$aws s3 cp --quiet \"\$bucket/src/zzt-server-windows.zip\" C:\setup\server.zip
+Invoke-WebRequest -UseBasicParsing -Uri '$srv' -OutFile C:\setup\server.zip
 Get-Process zzt-server -ErrorAction SilentlyContinue | Stop-Process -Force
 Expand-Archive -Force C:\setup\server.zip C:\work\zzt-server
 $task install
