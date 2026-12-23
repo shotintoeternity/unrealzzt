@@ -180,6 +180,12 @@ struct FZztFrame
 
 	bool bHasHud = false;
 	FZztHud Hud;
+
+	// A "chat" message: one line of the room's global chat.
+	bool bHasChat = false;
+	FString ChatFrom;
+	FString ChatText;
+	int64 ChatPlayerId = 0;
 };
 
 namespace ZztProtocol
@@ -199,6 +205,9 @@ namespace ZztProtocol
 	// The answer to one scroll: the object's stat id and the hyperlink label
 	// chosen, or an empty label for a plain dismiss.
 	FString ScrollReplyMessage(int64 PlayerId, int32 StatId, const FString& Label);
+
+	// A line of global chat.
+	FString ChatMessage(const FString& Text);
 
 	// The answer to a quitPrompt ("End this game?").
 	FString QuitReplyMessage(int64 PlayerId, bool bQuit);

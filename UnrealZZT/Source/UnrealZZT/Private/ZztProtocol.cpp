@@ -255,6 +255,15 @@ bool ZztProtocol::ParseFrame(const FString& Json, FZztFrame& Out, FString& OutTy
 		ParseDiff(Obj, Out);
 		return true;
 	}
+	if (OutType == TEXT("chat"))
+	{
+		Out.bBoardState = false;
+		Out.bHasChat = true;
+		Obj->TryGetStringField(TEXT("from"), Out.ChatFrom);
+		Obj->TryGetStringField(TEXT("text"), Out.ChatText);
+		Out.ChatPlayerId = static_cast<int64>(Num(Obj, TEXT("playerId")));
+		return true;
+	}
 	if (OutType == TEXT("event"))
 	{
 		const TSharedPtr<FJsonObject>* Event = nullptr;
@@ -317,5 +326,13 @@ FString ZztProtocol::SaveFilenameMessage(int64 PlayerId, const FString& Name)
 	Obj->SetStringField(TEXT("type"), TEXT("saveFilename"));
 	Obj->SetNumberField(TEXT("playerId"), static_cast<double>(PlayerId));
 	Obj->SetStringField(TEXT("name"), Name);
+	return Write(Obj);
+}
+
+FString ZztProtocol::ChatMessage(const FString& Text)
+{
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("type"), TEXT("chat"));
+	Obj->SetStringField(TEXT("text"), Text);
 	return Write(Obj);
 }

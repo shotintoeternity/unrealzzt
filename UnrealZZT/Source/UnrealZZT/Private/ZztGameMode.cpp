@@ -6,6 +6,8 @@
 #include "ZztView3D.h"
 #include "ZztConnection.h"
 #include "ZztHud.h"
+#include "ZztCharInput.h"
+#include "Framework/Application/SlateApplication.h"
 #include "ZztPawn.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogZzt, Log, All);
@@ -30,6 +32,12 @@ void AZztGameMode::StartPlay()
 	Connection->OnFrame.AddUObject(this, &AZztGameMode::HandleFrame);
 	Connection->OnStatus.AddUObject(this, &AZztGameMode::HandleStatus);
 	Connection->Connect(TEXT("Unreal"));
+
+	if (FSlateApplication::IsInitialized())
+	{
+		CharInput = MakeShared<FZztCharInput>(this);
+		FSlateApplication::Get().RegisterInputPreProcessor(CharInput);
+	}
 }
 
 void AZztGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -38,6 +46,11 @@ void AZztGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		Connection->Close();
 	}
+	if (CharInput.IsValid() && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(CharInput);
+	}
+	CharInput.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -105,6 +118,19 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 	{
 		LastHud = Frame.Hud;
 		bHaveHud = true;
+	}
+	if (Frame.bHasChat)
+	{
+		// handleChatMessage: kept to the last 50, the newest on the bottom row
+		// for five seconds.
+		const FString Line = FString::Printf(TEXT("<%s> %s"), *Frame.ChatFrom, *Frame.ChatText);
+		ChatHistory.Add(Line);
+		if (ChatHistory.Num() > 50)
+		{
+			ChatHistory.RemoveAt(0);
+		}
+		ChatLine = Line;
+		ChatLineUntil = GetWorld()->GetRealTimeSeconds() + 5.0;
 	}
 	for (const FZztProtocolEvent& Event : Frame.Events)
 	{
@@ -180,6 +206,35 @@ void AZztGameMode::HandleEvent(const FZztProtocolEvent& Event)
 	}
 }
 
+void AZztGameMode::OpenChat()
+{
+	if (Prompt == EZztPrompt::None && !Scrolls.IsOpen())
+	{
+		Prompt = EZztPrompt::Chat;
+		PromptBuffer.Reset();
+		ChatOpenedAt = GetWorld()->GetRealTimeSeconds();
+	}
+}
+
+void AZztGameMode::ChatChar(TCHAR Ch)
+{
+	if ((Ch == TEXT('c') || Ch == TEXT('C')) && GetWorld()->GetRealTimeSeconds() - ChatOpenedAt < 0.25)
+	{
+		ChatOpenedAt = -1.0;
+		return;
+	}
+	// modal.ts chatKey: printable ASCII only, at most 120.
+	if (Ch >= TEXT(' ') && Ch < 0x7F && PromptBuffer.Len() < 120)
+	{
+		PromptBuffer.AppendChar(Ch);
+	}
+}
+
+FString AZztGameMode::GetChatLine() const
+{
+	return GetWorld() && GetWorld()->GetRealTimeSeconds() < ChatLineUntil ? ChatLine : FString();
+}
+
 bool AZztGameMode::PromptKey(const FKey& Key)
 {
 	if (Prompt == EZztPrompt::None)
@@ -187,6 +242,34 @@ bool AZztGameMode::PromptKey(const FKey& Key)
 		return false;
 	}
 	TakenFrame = GFrameCounter;
+	if (Prompt == EZztPrompt::Chat)
+	{
+		// The characters come from FZztCharInput; here only the keys that act.
+		if (Key == EKeys::Enter)
+		{
+			const FString Text = PromptBuffer.TrimStartAndEnd();
+			if (!Text.IsEmpty())
+			{
+				if (Connection)
+				{
+					Connection->SendChat(Text);
+				}
+				Prompt = EZztPrompt::None;
+			}
+		}
+		else if (Key == EKeys::Escape)
+		{
+			Prompt = EZztPrompt::None;
+		}
+		else if (Key == EKeys::BackSpace || Key == EKeys::Left)
+		{
+			if (PromptBuffer.Len() > 0)
+			{
+				PromptBuffer.LeftChopInline(1);
+			}
+		}
+		return true;
+	}
 	if (Prompt == EZztPrompt::QuitYesNo)
 	{
 		// modal.ts yesNoKey: Y answers yes; N or Escape answers no.

@@ -330,3 +330,80 @@ void FZztTextScreen::DrawEntry(const FString& Label, const FString& Buffer, int3
 		Write(X + Width, Y, 0x0F, Suffix);
 	}
 }
+
+TArray<FString> FZztTextScreen::Wrap(const FString& Text, int32 Width)
+{
+	TArray<FString> Words;
+	Text.ParseIntoArrayWS(Words);
+	TArray<FString> Lines;
+	if (Words.Num() == 0)
+	{
+		Lines.Add(FString());
+		return Lines;
+	}
+	FString Line;
+	for (const FString& Word : Words)
+	{
+		if (Word.Len() > Width)
+		{
+			if (!Line.IsEmpty())
+			{
+				Lines.Add(Line);
+				Line.Reset();
+			}
+			for (int32 Offset = 0; Offset < Word.Len(); Offset += Width)
+			{
+				const FString Piece = Word.Mid(Offset, Width);
+				if (Piece.Len() == Width)
+				{
+					Lines.Add(Piece);
+				}
+				else
+				{
+					Line = Piece;
+				}
+			}
+			continue;
+		}
+		if (Line.IsEmpty())
+		{
+			Line = Word;
+		}
+		else if (Line.Len() + 1 + Word.Len() <= Width)
+		{
+			Line += TEXT(" ") + Word;
+		}
+		else
+		{
+			Lines.Add(Line);
+			Line = Word;
+		}
+	}
+	if (!Line.IsEmpty())
+	{
+		Lines.Add(Line);
+	}
+	return Lines;
+}
+
+void FZztTextScreen::DrawChat(const TArray<FString>& History, const FString& Buffer)
+{
+	TArray<FString> Lines;
+	Lines.Add(TEXT("$Global Chat"));
+	Lines.Add(FString());
+	for (const FString& Message : History)
+	{
+		Lines.Append(Wrap(Message));
+	}
+	Lines.Add(FString());
+	Lines.Add(TEXT("Type a message; Enter sends:"));
+	TArray<FString> Input = Buffer.IsEmpty() ? TArray<FString>{FString()} : Wrap(Buffer);
+	for (int32 I = 0; I < Input.Num() - 1; ++I)
+	{
+		Lines.Add(Input[I]);
+	}
+	FString Last = TEXT("> ") + Input.Last();
+	Last.AppendChar(static_cast<TCHAR>(0xDB));
+	Lines.Add(Last);
+	DrawTextWindow(TEXT("Global Chat"), Lines, Lines.Num());
+}

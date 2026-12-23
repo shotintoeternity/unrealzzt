@@ -18,6 +18,7 @@ enum class EZztPrompt : uint8
 	None,
 	QuitYesNo, // GamePromptEndPlay: "End this game? "
 	SaveName,  // SidebarPromptString("Save game:", ".SAV", 8, alphanumeric)
+	Chat,      // the Global Chat window (zztmmo's C)
 };
 class UZztConnection;
 
@@ -61,6 +62,14 @@ public:
 	// This player's pause (per player, as in zztmmo).
 	bool IsPaused() const { return bPaused; }
 
+	// Global chat (main.ts): the last 50 lines as "<from> text", the newest
+	// shown on the bottom row for five seconds, and the C window's input.
+	void OpenChat();
+	void ChatChar(TCHAR Ch);
+	const TArray<FString>& GetChatHistory() const { return ChatHistory; }
+	// The line to show on the bottom row, or empty.
+	FString GetChatLine() const;
+
 private:
 	void SetUpPicture();
 	void HandleFrame(const FZztFrame& Frame);
@@ -82,6 +91,12 @@ private:
 	FString PromptBuffer;
 	bool bPaused = false;
 	uint64 TakenFrame = 0;
+	TArray<FString> ChatHistory;
+	FString ChatLine;
+	double ChatLineUntil = 0.0;
+	// The C that opened the window also arrives as a typed character.
+	double ChatOpenedAt = -1.0;
+	TSharedPtr<class FZztCharInput> CharInput;
 
 	bool IsMine(const FZztProtocolEvent& Event) const;
 	void HandleEvent(const FZztProtocolEvent& Event);

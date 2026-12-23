@@ -136,8 +136,19 @@ void AZztHud::DrawHUD()
 		}
 		Screen.DrawTextWindow(Title, Scroll->RawLines, Scroll->Cursor + 1, Scroll->bViewingFile);
 	}
+	// main.ts paintOverlay: the newest chat line on the board's bottom row.
+	const FString ChatLine = Mode->GetChatLine();
+	if (!ChatLine.IsEmpty())
+	{
+		FString Row = ChatLine.Left(FZztTextScreen::BoardCols);
+		Row += FString::ChrN(FZztTextScreen::BoardCols - Row.Len(), TEXT(' '));
+		Screen.Write(0, 24, 0x1E, Row);
+	}
 	switch (Mode->GetPrompt())
 	{
+	case EZztPrompt::Chat:
+		Screen.DrawChat(Mode->GetChatHistory(), Mode->GetPromptBuffer());
+		break;
 	case EZztPrompt::QuitYesNo:
 		Screen.DrawYesNo(TEXT("End this game? "), bBlinkOn);
 		break;

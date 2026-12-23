@@ -47,6 +47,12 @@ public:
 	void DrawYesNo(const FString& Message, bool bCursorOn);
 	void DrawEntry(const FString& Label, const FString& Buffer, int32 Width, const FString& Suffix);
 
+	// modal.ts textWindowWrap: words wrapped to Width, long words split.
+	static TArray<FString> Wrap(const FString& Text, int32 Width = 42);
+
+	// modal.ts renderChat: the Global Chat window, history then the input.
+	void DrawChat(const TArray<FString>& History, const FString& Buffer);
+
 	// GAME.PAS:1518-1533: "Pausing..." in the sidebar.
 	void DrawPausing() { Write(64, 5, 0x1F, TEXT("Pausing...")); }
 

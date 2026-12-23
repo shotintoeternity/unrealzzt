@@ -242,6 +242,16 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	BindPressed(PlayerInputComponent, EKeys::H, [this]() { PressCommandKey('H'); });
 	BindPressed(PlayerInputComponent, EKeys::Q, [this]() { PressCommandKey('Q'); });
 
+	// C opens Global Chat (client-side; it never reaches the engine).
+	BindPressed(PlayerInputComponent, EKeys::C, [this]()
+	{
+		AZztGameMode* M = GetMode();
+		if (M && !PromptHasKeys())
+		{
+			M->OpenChat();
+		}
+	});
+
 	// Text window keys: Enter selects a hyperlink or closes, as in the vanilla
 	// text window; Escape and Backspace close. With nothing open, Escape is the
 	// quit prompt (rawKey: GamePromptEndPlay).

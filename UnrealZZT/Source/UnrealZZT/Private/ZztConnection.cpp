@@ -125,6 +125,14 @@ void UZztConnection::SendQuitReply(bool bQuit)
 	}
 }
 
+void UZztConnection::SendChat(const FString& Text)
+{
+	if (IsConnected())
+	{
+		Socket->Send(ZztProtocol::ChatMessage(Text));
+	}
+}
+
 void UZztConnection::SendSaveFilename(const FString& Name)
 {
 	if (IsConnected() && PlayerId != 0)
