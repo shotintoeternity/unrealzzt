@@ -15,7 +15,8 @@ class UNREALZZT_API UZztCameraComponent : public UCameraComponent
 	GENERATED_BODY()
 
 public:
-	// 0 is centred; the board's middle, 30 of 80 columns in, is -0.25.
+	// 0 is centred; the board's middle, 30 of 80 columns in, is 0.25 (the
+	// engine adds it to the projection, which moves the view's centre left).
 	float OffCenterX = 0.f;
 
 	virtual void GetCameraView(float DeltaTime, FMinimalViewInfo& DesiredView) override
