@@ -18,6 +18,7 @@ public class UnrealZZT : ModuleRules
 			"SlateCore",
 			"ProceduralMeshComponent",
 			"AudioMixer",
+			"AudioExtensions",
 		});
 	}
 }
