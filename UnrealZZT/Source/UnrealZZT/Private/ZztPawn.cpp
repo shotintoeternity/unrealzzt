@@ -1,6 +1,6 @@
 #include "ZztPawn.h"
 
-#include "Camera/CameraComponent.h"
+#include "ZztCameraComponent.h"
 #include "Components/InputComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -19,7 +19,7 @@ AZztPawn::AZztPawn()
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
 
-	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera = CreateDefaultSubobject<UZztCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Root);
 	Camera->bConstrainAspectRatio = false;
 	Camera->OrthoNearClipPlane = 0.f;
@@ -122,6 +122,9 @@ void AZztPawn::Tick(float DeltaSeconds)
 	const FVector Look = AZztView3D::ToUnreal(Pose.Look);
 	Camera->SetWorldLocationAndRotation(Eye, (Look - Eye).Rotation());
 	Camera->SetProjectionMode(ECameraProjectionMode::Perspective);
+	// In the world the scene shows through the board's 60 columns only, the
+	// sidebar covering the rest, so its centre is the board's: 37.5% across.
+	Camera->OffCenterX = Rig.Mode == EZztViewMode::World ? -0.25f : 0.f;
 	if (Pose.bOrthographic)
 	{
 		// As good as flat: the horizontal angle that frames OrthoWidth from

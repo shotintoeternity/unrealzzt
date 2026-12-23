@@ -10,7 +10,7 @@
 #include "ZztCameraRig.h"
 #include "ZztPawn.generated.h"
 
-class UCameraComponent;
+class UZztCameraComponent;
 struct FKey;
 
 UCLASS()
@@ -52,7 +52,7 @@ private:
 	TObjectPtr<USceneComponent> Root;
 
 	UPROPERTY()
-	TObjectPtr<UCameraComponent> Camera;
+	TObjectPtr<UZztCameraComponent> Camera;
 
 	FZztCameraRig Rig;
 
