@@ -38,6 +38,17 @@ private:
 	UPROPERTY()
 	TObjectPtr<UCameraComponent> Camera;
 
+	void Press(uint16 Bit);
+	void Release(uint16 Bit);
+
 	uint32 OwnStatIdentity = 0;
 	uint16 HeldKeymask = 0;
+
+	// The server reads the latest keymask once per tick, so a key pressed and
+	// released between two ticks would never be seen. A release that comes
+	// sooner than MinHoldSeconds after its press waits until then.
+	static constexpr float MinHoldSeconds = 0.13f;
+	static constexpr int32 MaskBits = 6;
+	double PressedAt[MaskBits] = {};
+	double ReleaseAt[MaskBits] = {};
 };

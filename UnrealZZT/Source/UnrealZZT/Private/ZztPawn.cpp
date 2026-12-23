@@ -13,7 +13,6 @@
 AZztPawn::AZztPawn()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	AutoPossessPlayer = EAutoReceiveInput::Player0;
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
@@ -34,6 +33,22 @@ AZztPawn::AZztPawn()
 void AZztPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	const double Now = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0;
+	bool bReleased = false;
+	for (int32 Index = 0; Index < MaskBits; ++Index)
+	{
+		if (ReleaseAt[Index] > 0.0 && Now >= ReleaseAt[Index])
+		{
+			ReleaseAt[Index] = 0.0;
+			HeldKeymask &= ~static_cast<uint16>(1 << Index);
+			bReleased = true;
+		}
+	}
+	if (bReleased)
+	{
+		PushKeymask();
+	}
 
 	AZztGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AZztGameMode>() : nullptr;
 	if (!Mode || !Mode->GetBoard() || OwnStatIdentity == 0)
@@ -73,21 +88,35 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 
 void AZztPawn::BindMask(UInputComponent* Input, const FKey& Key, uint16 Bit)
 {
-	FInputKeyBinding Press(FInputChord(Key), IE_Pressed);
-	Press.KeyDelegate.GetDelegateForManualSet().BindLambda([this, Bit]()
-	{
-		HeldKeymask |= Bit;
-		PushKeymask();
-	});
-	Input->KeyBindings.Add(Press);
+	FInputKeyBinding PressBinding(FInputChord(Key), IE_Pressed);
+	PressBinding.KeyDelegate.GetDelegateForManualSet().BindLambda([this, Bit]() { this->Press(Bit); });
+	Input->KeyBindings.Add(PressBinding);
 
-	FInputKeyBinding Release(FInputChord(Key), IE_Released);
-	Release.KeyDelegate.GetDelegateForManualSet().BindLambda([this, Bit]()
+	FInputKeyBinding ReleaseBinding(FInputChord(Key), IE_Released);
+	ReleaseBinding.KeyDelegate.GetDelegateForManualSet().BindLambda([this, Bit]() { this->Release(Bit); });
+	Input->KeyBindings.Add(ReleaseBinding);
+}
+
+void AZztPawn::Press(uint16 Bit)
+{
+	const int32 Index = FMath::FloorLog2(Bit);
+	PressedAt[Index] = GetWorld()->GetRealTimeSeconds();
+	ReleaseAt[Index] = 0.0;
+	HeldKeymask |= Bit;
+	PushKeymask();
+}
+
+void AZztPawn::Release(uint16 Bit)
+{
+	const int32 Index = FMath::FloorLog2(Bit);
+	const double Due = PressedAt[Index] + MinHoldSeconds;
+	if (GetWorld()->GetRealTimeSeconds() < Due)
 	{
-		HeldKeymask &= ~Bit;
-		PushKeymask();
-	});
-	Input->KeyBindings.Add(Release);
+		ReleaseAt[Index] = Due; // Tick lets go once the server has had a tick to see it
+		return;
+	}
+	HeldKeymask &= ~Bit;
+	PushKeymask();
 }
 
 void AZztPawn::PushKeymask()

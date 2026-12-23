@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ZztBoardModel.h"
 #include "ZztProtocol.h"
 #include "ZztBoard.generated.h"
 
@@ -37,18 +38,18 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
-	struct FStatActor
+	// Where a stat's mesh is going: tweened from From to To over one tick.
+	struct FStatTween
 	{
-		FZztStatView View;
 		FVector From = FVector::ZeroVector;
 		FVector To = FVector::ZeroVector;
 		float Alpha = 1.f;
 	};
 
-	void ApplyStats(const FZztFrame& Frame);
 	void RebuildBlocks();
 	UStaticMeshComponent* MakeStatMesh(const FZztStatView& View);
 	void StyleStatMesh(UStaticMeshComponent* Mesh, const FZztStatView& View);
+	void DestroyStat(uint32 Id);
 	FVector StatTarget(const FZztStatView& View) const;
 	FLinearColor CellForeground(int32 BoardX, int32 BoardY) const;
 
@@ -78,8 +79,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> BaseMaterial;
 
-	TArray<FZztCell> Screen; // BoardWidth * BoardHeight, row-major
-	TMap<uint32, FStatActor> Stats;
-	int32 CurrentBoardId = -1;
+	FZztBoardModel Model;
+	TMap<uint32, FStatTween> Tweens;
 	bool bBlocksDirty = false;
 };

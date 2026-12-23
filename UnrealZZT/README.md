@@ -13,8 +13,9 @@ places most likely to need one are listed at the end.
 |---|---|
 | `ZztProtocol` | Parses snapshot, diff and boardChange messages; builds join and input |
 | `ZztConnection` | The WebSocket: joins with `semantic: true`, sends the keymask when it changes |
+| `ZztBoardModel` | The screen and visible stats merged frame by frame, with what each frame added, moved, restyled and removed; no actors, so it is tested on its own |
 | `ZztBoard` | One block per text cell, shaped by element and colored with the 16 DOS colors; one mesh per stat, keyed by stat identity and tweened over the 110 ms tick |
-| `ZztPawn` | Chase camera on your own stat; arrows or WASD to move, Shift or Space to shoot, mouse wheel to zoom |
+| `ZztPawn` | Chase camera on your own stat; arrows or WASD to move, Shift or Space to shoot, mouse wheel to zoom. A tap is held for at least 130 ms, since the server reads the keys once per 110 ms tick |
 | `ZztGameMode` | Spawns sun, sky atmosphere and sky light if the level has none, places the board, connects |
 
 ## First run on the workstation
@@ -37,6 +38,21 @@ The server must be built from zztmmo's `unreal-protocol` branch. A server
 from `dev` sends no stats or world events, and the board draws without
 creatures.
 
+## Tests
+
+`Private/Tests/ZztProtocolTests.cpp` parses frames recorded from a real
+server (`Tests/Frames`, written by `tools/capture_frames.py`) and merges them
+through `FZztBoardModel`: a snapshot, three steps west, and a walk through a
+passage to a new board, plus hand-built deltas. Headless:
+
+```
+UnrealEditor-Cmd.exe UnrealZZT.uproject -ExecCmds="Automation RunTests UnrealZZT;Quit" -unattended -nullrhi
+```
+
+`infra/remote-build.sh` builds and runs them on the workstation from the Mac.
+Re-record the frames when the protocol changes; the tests name the recorded
+positions (start at 27,19 on TOWN, walking west).
+
 ## Likely first-compile fixes
 
 - `ZztBoard.cpp`: `BasicShapeMaterial` is assumed to take a `Color` vector
@@ -46,3 +62,7 @@ creatures.
   if it is not public in 5.5, use its setter.
 - `ZztPawn.cpp`: keys are bound with `FInputKeyBinding` on the legacy input
   component. If 5.5 rejects that, move to Enhanced Input.
+- `ZztProtocolTests.cpp`: `EAutomationTestFlags` became an enum class in
+  recent engine versions; if the flags macro does not compile, use
+  `EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter`
+  or the older `EAutomationTestFlags::ApplicationContextMask`.

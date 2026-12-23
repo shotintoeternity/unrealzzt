@@ -32,6 +32,10 @@ namespace
 	FZztPlayer ParsePlayer(const TSharedPtr<FJsonObject>& Obj)
 	{
 		FZztPlayer P;
+		if (!Obj.IsValid())
+		{
+			return P;
+		}
 		P.Id = static_cast<int64>(Num(Obj, TEXT("id")));
 		P.StatId = static_cast<int32>(Num(Obj, TEXT("statId"), -1));
 		P.StatIdentity = static_cast<uint32>(Num(Obj, TEXT("statIdentity")));
@@ -160,7 +164,10 @@ bool ZztProtocol::ParseFrame(const FString& Json, FZztFrame& Out, FString& OutTy
 	{
 		return false;
 	}
-	OutType = Obj->GetStringField(TEXT("type"));
+	if (!Obj->TryGetStringField(TEXT("type"), OutType))
+	{
+		return false;
+	}
 	if (OutType == TEXT("snapshot"))
 	{
 		ParseSnapshot(Obj, Out);

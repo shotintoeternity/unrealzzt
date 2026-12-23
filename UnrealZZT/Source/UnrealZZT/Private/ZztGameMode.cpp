@@ -46,7 +46,7 @@ void AZztGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void AZztGameMode::EnsureLighting()
 {
 	UWorld* World = GetWorld();
-	for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+	if (TActorIterator<ADirectionalLight>(World))
 	{
 		return; // the level brings its own lighting
 	}

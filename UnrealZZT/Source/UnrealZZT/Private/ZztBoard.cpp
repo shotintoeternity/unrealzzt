@@ -147,7 +147,6 @@ AZztBoard::AZztBoard()
 		BlockLayers.Add(Layer);
 	}
 
-	Screen.SetNum(Zzt::BoardWidth * Zzt::BoardHeight);
 }
 
 void AZztBoard::BeginPlay()
@@ -183,115 +182,66 @@ FVector AZztBoard::BoardToWorld(float BoardX, float BoardY, float Z) const
 
 void AZztBoard::ApplyFrame(const FZztFrame& Frame)
 {
-	if (Frame.bSnapshot)
+	const FZztBoardChanges Changes = Model.Apply(Frame);
+
+	for (uint32 Id : Changes.Removed)
 	{
-		for (FZztCell& Cell : Screen)
-		{
-			Cell = FZztCell();
-		}
-		if (Frame.BoardId != CurrentBoardId)
-		{
-			// Identities are per board: drop every stat of the board we left
-			// before an identity that happens to repeat can tween across.
-			for (TPair<uint32, TObjectPtr<UStaticMeshComponent>>& Pair : StatMeshes)
-			{
-				if (Pair.Value)
-				{
-					Pair.Value->DestroyComponent();
-				}
-			}
-			StatMeshes.Reset();
-			Stats.Reset();
-		}
-		CurrentBoardId = Frame.BoardId;
+		DestroyStat(Id);
 	}
-
-	for (const FZztCell& Cell : Frame.Cells)
+	for (uint32 Id : Changes.Added)
 	{
-		if (Cell.X >= 0 && Cell.X < Zzt::BoardWidth && Cell.Y >= 0 && Cell.Y < Zzt::BoardHeight)
+		// A stat both listed and gone in one frame is not drawn at all.
+		const FZztStatView* View = Model.FindStat(Id);
+		if (!View)
 		{
-			Screen[Cell.Y * Zzt::BoardWidth + Cell.X] = Cell;
-			bBlocksDirty = true;
-		}
-	}
-
-	ApplyStats(Frame);
-}
-
-void AZztBoard::ApplyStats(const FZztFrame& Frame)
-{
-	if (Frame.bStatsFull)
-	{
-		TSet<uint32> Present;
-		for (const FZztStatView& View : Frame.Stats)
-		{
-			Present.Add(View.Id);
-		}
-		TArray<uint32> Gone;
-		for (const TPair<uint32, FStatActor>& Pair : Stats)
-		{
-			if (!Present.Contains(Pair.Key))
-			{
-				Gone.Add(Pair.Key);
-			}
-		}
-		for (uint32 Id : Gone)
-		{
-			if (TObjectPtr<UStaticMeshComponent>* Mesh = StatMeshes.Find(Id))
-			{
-				(*Mesh)->DestroyComponent();
-			}
-			StatMeshes.Remove(Id);
-			Stats.Remove(Id);
-		}
-	}
-
-	for (const FZztStatView& View : Frame.Stats)
-	{
-		const FVector Target = StatTarget(View);
-		FStatActor* Existing = Stats.Find(View.Id);
-		if (!Existing)
-		{
-			FStatActor& Added = Stats.Add(View.Id);
-			Added.View = View;
-			Added.From = Target;
-			Added.To = Target;
-			Added.Alpha = 1.f;
-			StatMeshes.Add(View.Id, MakeStatMesh(View));
-			bBlocksDirty = true;
 			continue;
 		}
-		const bool bMoved = Existing->View.X != View.X || Existing->View.Y != View.Y;
-		const bool bRestyle = Existing->View.Element != View.Element;
-		if (bMoved)
+		FStatTween& Tween = Tweens.Add(Id);
+		Tween.From = Tween.To = StatTarget(*View);
+		StatMeshes.Add(Id, MakeStatMesh(*View));
+	}
+	for (uint32 Id : Changes.Moved)
+	{
+		const FZztStatView* View = Model.FindStat(Id);
+		if (!View)
 		{
-			FVector Current;
-			GetStatLocation(View.Id, Current);
-			Existing->From = Current;
-			Existing->To = Target;
-			Existing->Alpha = 0.f;
-			bBlocksDirty = true;
+			continue;
 		}
-		Existing->View = View;
-		if (bRestyle)
+		const FVector Target = StatTarget(*View);
+		FVector Current;
+		FStatTween& Tween = Tweens.FindOrAdd(Id);
+		Tween.From = GetStatLocation(Id, Current) ? GetActorTransform().InverseTransformPosition(Current) : Target;
+		Tween.To = Target;
+		Tween.Alpha = 0.f;
+	}
+	for (uint32 Id : Changes.Restyled)
+	{
+		const FZztStatView* View = Model.FindStat(Id);
+		TObjectPtr<UStaticMeshComponent>* Mesh = StatMeshes.Find(Id);
+		if (View && Mesh)
 		{
-			if (TObjectPtr<UStaticMeshComponent>* Mesh = StatMeshes.Find(View.Id))
-			{
-				StyleStatMesh(*Mesh, View);
-			}
+			StyleStatMesh(*Mesh, *View);
 		}
 	}
 
-	for (uint32 Id : Frame.StatsGone)
+	// Blocks hide under stats, so any stat change can uncover or cover one.
+	if (Changes.bCellsChanged || Changes.Added.Num() || Changes.Moved.Num() || Changes.Removed.Num())
 	{
-		if (TObjectPtr<UStaticMeshComponent>* Mesh = StatMeshes.Find(Id))
+		bBlocksDirty = true;
+	}
+}
+
+void AZztBoard::DestroyStat(uint32 Id)
+{
+	if (TObjectPtr<UStaticMeshComponent>* Mesh = StatMeshes.Find(Id))
+	{
+		if (*Mesh)
 		{
 			(*Mesh)->DestroyComponent();
 		}
-		StatMeshes.Remove(Id);
-		Stats.Remove(Id);
-		bBlocksDirty = true;
 	}
+	StatMeshes.Remove(Id);
+	Tweens.Remove(Id);
 }
 
 FVector AZztBoard::StatTarget(const FZztStatView& View) const
@@ -301,25 +251,19 @@ FVector AZztBoard::StatTarget(const FZztStatView& View) const
 
 bool AZztBoard::GetStatLocation(uint32 Id, FVector& OutLocation) const
 {
-	const FStatActor* Stat = Stats.Find(Id);
-	if (!Stat)
+	const FStatTween* Tween = Tweens.Find(Id);
+	if (!Tween)
 	{
 		return false;
 	}
-	const float A = FMath::SmoothStep(0.f, 1.f, Stat->Alpha);
-	OutLocation = GetActorTransform().TransformPosition(FMath::Lerp(Stat->From, Stat->To, A));
+	const float A = FMath::SmoothStep(0.f, 1.f, Tween->Alpha);
+	OutLocation = GetActorTransform().TransformPosition(FMath::Lerp(Tween->From, Tween->To, A));
 	return true;
 }
 
 FLinearColor AZztBoard::CellForeground(int32 BoardX, int32 BoardY) const
 {
-	const int32 SX = BoardX - 1;
-	const int32 SY = BoardY - 1;
-	if (SX < 0 || SX >= Zzt::BoardWidth || SY < 0 || SY >= Zzt::BoardHeight)
-	{
-		return FLinearColor::White;
-	}
-	return FLinearColor(DosPalette[Screen[SY * Zzt::BoardWidth + SX].Color & 0x0F]);
+	return FLinearColor(DosPalette[Model.CellUnder(BoardX, BoardY).Color & 0x0F]);
 }
 
 UStaticMeshComponent* AZztBoard::MakeStatMesh(const FZztStatView& View)
@@ -379,21 +323,21 @@ void AZztBoard::StyleStatMesh(UStaticMeshComponent* Mesh, const FZztStatView& Vi
 void AZztBoard::RebuildBlocks()
 {
 	TSet<int32> StatSquares;
-	for (const TPair<uint32, FStatActor>& Pair : Stats)
+	for (const TPair<uint32, FZztStatView>& Pair : Model.GetStats())
 	{
-		StatSquares.Add((Pair.Value.View.Y - 1) * Zzt::BoardWidth + (Pair.Value.View.X - 1));
+		StatSquares.Add((Pair.Value.Y - 1) * Zzt::BoardWidth + (Pair.Value.X - 1));
 	}
 
 	TArray<TArray<FTransform>> PerLayer;
 	PerLayer.SetNum(BlockLayers.Num());
 	const float Scale = TileSize / BasicMeshSize;
-	for (int32 Index = 0; Index < Screen.Num(); ++Index)
+	for (int32 Index = 0; Index < Zzt::BoardWidth * Zzt::BoardHeight; ++Index)
 	{
 		if (StatSquares.Contains(Index))
 		{
 			continue;
 		}
-		const FZztCell& Cell = Screen[Index];
+		const FZztCell& Cell = Model.CellAt(Index % Zzt::BoardWidth, Index / Zzt::BoardWidth);
 		const FBlockShape Shape = ShapeFor(Cell);
 		if (!Shape.bDraw)
 		{
@@ -427,17 +371,17 @@ void AZztBoard::Tick(float DeltaSeconds)
 		RebuildBlocks();
 	}
 
-	for (TPair<uint32, FStatActor>& Pair : Stats)
+	for (TPair<uint32, FStatTween>& Pair : Tweens)
 	{
-		FStatActor& Stat = Pair.Value;
-		if (Stat.Alpha < 1.f)
+		FStatTween& Tween = Pair.Value;
+		if (Tween.Alpha < 1.f)
 		{
-			Stat.Alpha = FMath::Min(1.f, Stat.Alpha + DeltaSeconds / Zzt::TickSeconds);
+			Tween.Alpha = FMath::Min(1.f, Tween.Alpha + DeltaSeconds / Zzt::TickSeconds);
 		}
 		if (TObjectPtr<UStaticMeshComponent>* Mesh = StatMeshes.Find(Pair.Key))
 		{
-			const float A = FMath::SmoothStep(0.f, 1.f, Stat.Alpha);
-			FVector Location = FMath::Lerp(Stat.From, Stat.To, A);
+			const float A = FMath::SmoothStep(0.f, 1.f, Tween.Alpha);
+			FVector Location = FMath::Lerp(Tween.From, Tween.To, A);
 			Location.Z = (*Mesh)->GetRelativeScale3D().Z * BasicMeshSize * 0.5f;
 			(*Mesh)->SetRelativeLocation(Location);
 		}
