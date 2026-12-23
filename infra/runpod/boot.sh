@@ -14,7 +14,7 @@ set -u
 log() { echo "== $(date -u +%T) $*"; }
 
 log "desktop"
-{ command -v Xvfb && command -v unzip; } >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb xdotool unzip >/dev/null 2>&1
+{ command -v Xvfb && command -v unzip; } >/dev/null || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb xdotool unzip; } >/dev/null 2>&1
 if ! cmp -s "$HOME/xvfb-entrypoint.sh" /etc/entrypoint.sh; then
 	sudo cp -n /etc/entrypoint.sh /etc/entrypoint.orig.sh
 	sudo cp "$HOME/xvfb-entrypoint.sh" /etc/entrypoint.sh
