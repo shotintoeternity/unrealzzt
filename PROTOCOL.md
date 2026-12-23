@@ -1,7 +1,9 @@
 # What a renderer receives from the ZZTMMO server
 
-Checked against zztmmo at commit `71b116e`. File and line references
-are to `~/ai/zztmmo/engine/` at that commit. The server is authoritative: a
+Checked against zztmmo branch `unreal-protocol` at commit `c222957`. File and
+line references are to `~/ai/zztmmo/engine/` at that commit. The stat list,
+stat identities and world events exist only on that branch; a server built
+from `dev` sends none of them. The server is authoritative: a
 client draws what it is told and sends input. Nothing here lets a client
 change the game except input.
 
@@ -27,10 +29,13 @@ the 110 ms until the next diff.
 First message, `join` (`JoinMessage`, `protocol.go:399`):
 
 ```json
-{"type": "join", "name": "Kevin", "world": "TOWN", "board": 0, "color": "#2040c0"}
+{"type": "join", "name": "Kevin", "world": "TOWN", "board": 0, "color": "#2040c0", "semantic": true}
 ```
 
-`board` 0 means the world's default. `spectate: true` watches instead of
+`semantic: true` is required for this client: without it the server strips
+`stats`, `statsGone`, `statsFull`, `world` (the event list) and
+`statIdentity` from every frame (`semantic_fields.go`), so browsers pay
+nothing for them. `board` 0 means the world's default. `spectate: true` watches instead of
 playing (no stat, no input).
 
 Then, whenever input changes, `input` (`InputMessage`, `protocol.go:766`):
