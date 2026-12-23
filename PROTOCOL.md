@@ -15,7 +15,8 @@ change the game except input.
   User-Agents only; any other client is sent uncompressed frames.
 - Origins are checked against the server's allowed hosts
   (`websocket_server.go`, `AcceptOptions.OriginPatterns`). A native client
-  that sends no `Origin` header should be accepted; confirm at U0.
+  that sends no `Origin` header is accepted: `tools/probe_server.py` joins
+  that way against a server built from `c222957`.
 
 ## Timing
 

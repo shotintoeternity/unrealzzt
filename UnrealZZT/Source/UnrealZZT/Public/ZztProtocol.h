@@ -1,0 +1,156 @@
+// What the ZZTMMO server sends and accepts, as PROTOCOL.md describes it.
+#pragma once
+
+#include "CoreMinimal.h"
+
+namespace Zzt
+{
+	// The board area of the text screen.
+	constexpr int32 BoardWidth = 60;
+	constexpr int32 BoardHeight = 25;
+
+	// Seconds per simulation tick (zztmmo ServerTickDuration, 110 ms).
+	constexpr float TickSeconds = 0.11f;
+
+	// Element ids, as zztmmo engine/gamevars.go numbers them.
+	enum EElement : uint8
+	{
+		Empty = 0,
+		BoardEdge = 1,
+		MessageTimer = 2,
+		Monitor = 3,
+		Player = 4,
+		Ammo = 5,
+		Torch = 6,
+		Gem = 7,
+		Key = 8,
+		Door = 9,
+		Scroll = 10,
+		Passage = 11,
+		Duplicator = 12,
+		Bomb = 13,
+		Energizer = 14,
+		Star = 15,
+		ConveyorCW = 16,
+		ConveyorCCW = 17,
+		Bullet = 18,
+		Water = 19,
+		Forest = 20,
+		Solid = 21,
+		Normal = 22,
+		Breakable = 23,
+		Boulder = 24,
+		SliderNS = 25,
+		SliderEW = 26,
+		Fake = 27,
+		Invisible = 28,
+		BlinkWall = 29,
+		Transporter = 30,
+		Line = 31,
+		Ricochet = 32,
+		BlinkRayEW = 33,
+		Bear = 34,
+		Ruffian = 35,
+		Object = 36,
+		Slime = 37,
+		Shark = 38,
+		SpinningGun = 39,
+		Pusher = 40,
+		Lion = 41,
+		Tiger = 42,
+		BlinkRayNS = 43,
+		CentipedeHead = 44,
+		CentipedeSegment = 45,
+		TextBlue = 47,
+		TextWhite = 53,
+	};
+
+	// Input keymask bits (zztmmo protocol.go InputMask*).
+	enum EKeymask : uint16
+	{
+		MaskUp = 1 << 0,
+		MaskDown = 1 << 1,
+		MaskLeft = 1 << 2,
+		MaskRight = 1 << 3,
+		MaskShift = 1 << 4,
+		MaskShoot = 1 << 5,
+	};
+}
+
+// One text-screen cell. X and Y are screen coordinates, 0-based.
+struct FZztCell
+{
+	int32 X = 0;
+	int32 Y = 0;
+	uint8 Ch = 0;
+	uint8 Color = 0;
+	uint8 Element = 0; // 0 where the board hides what is there
+};
+
+// One visible stat. X and Y are board coordinates, 1-based.
+struct FZztStatView
+{
+	uint32 Id = 0;
+	uint8 Element = 0;
+	int32 X = 0;
+	int32 Y = 0;
+};
+
+// One thing that happened on the board this tick. Board coordinates.
+struct FZztWorldEvent
+{
+	FString Type;
+	uint32 Id = 0;
+	uint8 Element = 0;
+	int32 FromX = 0;
+	int32 FromY = 0;
+	int32 X = 0;
+	int32 Y = 0;
+};
+
+struct FZztPlayer
+{
+	int64 Id = 0;
+	int32 StatId = -1;
+	uint32 StatIdentity = 0;
+	int32 X = 0;
+	int32 Y = 0;
+	int32 Health = 0;
+	FString Name;
+	FString Color;
+};
+
+// The board state one message carries. A snapshot (or board change) is the
+// whole state; a diff is what changed since the last message.
+struct FZztFrame
+{
+	bool bSnapshot = false;
+	int32 BoardId = 0;
+	int32 Tick = 0;
+
+	bool bHasYou = false;
+	FZztPlayer You;
+	TArray<FZztPlayer> Players;
+
+	TArray<FZztCell> Cells;
+
+	// With bStatsFull, Stats is the whole list and replaces the old one;
+	// otherwise Stats are upserts by Id and StatsGone the ids to drop.
+	TArray<FZztStatView> Stats;
+	TArray<uint32> StatsGone;
+	bool bStatsFull = false;
+
+	TArray<FZztWorldEvent> World;
+};
+
+namespace ZztProtocol
+{
+	// Parses one server message. OutType is its "type". Returns true when the
+	// message carries board state (snapshot, boardChange, diff) into Out.
+	bool ParseFrame(const FString& Json, FZztFrame& Out, FString& OutType);
+
+	// The first message on the socket. Asks for the semantic fields.
+	FString JoinMessage(const FString& Name);
+
+	FString InputMessage(int64 PlayerId, uint64 Seq, uint16 Keymask);
+}

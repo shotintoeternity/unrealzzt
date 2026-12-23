@@ -1,0 +1,111 @@
+#include "ZztConnection.h"
+
+#include "IWebSocket.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Modules/ModuleManager.h"
+#include "WebSocketsModule.h"
+
+void UZztConnection::Connect(const FString& PlayerName)
+{
+	FString Url = DefaultServerUrl;
+	FString FromCommandLine;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ZztServer="), FromCommandLine) && !FromCommandLine.IsEmpty())
+	{
+		Url = FromCommandLine;
+	}
+	if (Url.IsEmpty())
+	{
+		Url = TEXT("ws://127.0.0.1:8080/ws?world=TOWN");
+	}
+
+	FWebSocketsModule& Module = FModuleManager::LoadModuleChecked<FWebSocketsModule>(TEXT("WebSockets"));
+	Socket = Module.CreateWebSocket(Url, TEXT(""));
+	PendingName = PlayerName;
+
+	TWeakObjectPtr<UZztConnection> WeakThis(this);
+	Socket->OnConnected().AddLambda([WeakThis]()
+	{
+		if (UZztConnection* Self = WeakThis.Get())
+		{
+			Self->Socket->Send(ZztProtocol::JoinMessage(Self->PendingName));
+			Self->OnStatus.Broadcast(TEXT("connected"));
+		}
+	});
+	Socket->OnConnectionError().AddLambda([WeakThis](const FString& Error)
+	{
+		if (UZztConnection* Self = WeakThis.Get())
+		{
+			Self->OnStatus.Broadcast(FString::Printf(TEXT("connection error: %s"), *Error));
+		}
+	});
+	Socket->OnClosed().AddLambda([WeakThis](int32 Code, const FString& Reason, bool bWasClean)
+	{
+		if (UZztConnection* Self = WeakThis.Get())
+		{
+			Self->OnStatus.Broadcast(FString::Printf(TEXT("closed %d: %s"), Code, *Reason));
+		}
+	});
+	Socket->OnMessage().AddLambda([WeakThis](const FString& Message)
+	{
+		if (UZztConnection* Self = WeakThis.Get())
+		{
+			Self->HandleMessage(Message);
+		}
+	});
+
+	OnStatus.Broadcast(FString::Printf(TEXT("connecting to %s"), *Url));
+	Socket->Connect();
+}
+
+void UZztConnection::HandleMessage(const FString& Message)
+{
+	FZztFrame Frame;
+	FString Type;
+	if (!ZztProtocol::ParseFrame(Message, Frame, Type))
+	{
+		return;
+	}
+	if (Frame.bHasYou)
+	{
+		PlayerId = Frame.You.Id;
+	}
+	OnFrame.Broadcast(Frame);
+}
+
+void UZztConnection::SendKeymask(uint16 Keymask)
+{
+	if (!IsConnected() || PlayerId == 0 || Keymask == LastKeymask)
+	{
+		return;
+	}
+	LastKeymask = Keymask;
+	Socket->Send(ZztProtocol::InputMessage(PlayerId, ++Seq, Keymask));
+}
+
+bool UZztConnection::IsConnected() const
+{
+	return Socket.IsValid() && Socket->IsConnected();
+}
+
+void UZztConnection::Close()
+{
+	if (Socket.IsValid())
+	{
+		Socket->OnConnected().Clear();
+		Socket->OnConnectionError().Clear();
+		Socket->OnClosed().Clear();
+		Socket->OnMessage().Clear();
+		if (Socket->IsConnected())
+		{
+			Socket->Close();
+		}
+		Socket.Reset();
+	}
+}
+
+void UZztConnection::BeginDestroy()
+{
+	Close();
+	Super::BeginDestroy();
+}

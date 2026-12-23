@@ -1,0 +1,208 @@
+#include "ZztProtocol.h"
+
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+
+namespace
+{
+	double Num(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Field, double Default = 0.0)
+	{
+		double Value = Default;
+		if (Obj.IsValid())
+		{
+			Obj->TryGetNumberField(Field, Value);
+		}
+		return Value;
+	}
+
+	const TArray<TSharedPtr<FJsonValue>>* Arr(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Field)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Out = nullptr;
+		if (Obj.IsValid() && Obj->TryGetArrayField(Field, Out))
+		{
+			return Out;
+		}
+		return nullptr;
+	}
+
+	FZztPlayer ParsePlayer(const TSharedPtr<FJsonObject>& Obj)
+	{
+		FZztPlayer P;
+		P.Id = static_cast<int64>(Num(Obj, TEXT("id")));
+		P.StatId = static_cast<int32>(Num(Obj, TEXT("statId"), -1));
+		P.StatIdentity = static_cast<uint32>(Num(Obj, TEXT("statIdentity")));
+		P.X = static_cast<int32>(Num(Obj, TEXT("x")));
+		P.Y = static_cast<int32>(Num(Obj, TEXT("y")));
+		P.Health = static_cast<int32>(Num(Obj, TEXT("health")));
+		Obj->TryGetStringField(TEXT("name"), P.Name);
+		Obj->TryGetStringField(TEXT("color"), P.Color);
+		return P;
+	}
+
+	void ParseCells(const TArray<TSharedPtr<FJsonValue>>* Values, TArray<FZztCell>& Out)
+	{
+		if (!Values)
+		{
+			return;
+		}
+		Out.Reserve(Values->Num());
+		for (const TSharedPtr<FJsonValue>& V : *Values)
+		{
+			const TSharedPtr<FJsonObject> C = V->AsObject();
+			FZztCell Cell;
+			Cell.X = static_cast<int32>(Num(C, TEXT("x")));
+			Cell.Y = static_cast<int32>(Num(C, TEXT("y")));
+			Cell.Ch = static_cast<uint8>(Num(C, TEXT("ch")));
+			Cell.Color = static_cast<uint8>(Num(C, TEXT("color")));
+			Cell.Element = static_cast<uint8>(Num(C, TEXT("element")));
+			Out.Add(Cell);
+		}
+	}
+
+	void ParseStats(const TArray<TSharedPtr<FJsonValue>>* Values, TArray<FZztStatView>& Out)
+	{
+		if (!Values)
+		{
+			return;
+		}
+		for (const TSharedPtr<FJsonValue>& V : *Values)
+		{
+			const TSharedPtr<FJsonObject> S = V->AsObject();
+			FZztStatView Stat;
+			Stat.Id = static_cast<uint32>(Num(S, TEXT("id")));
+			Stat.Element = static_cast<uint8>(Num(S, TEXT("element")));
+			Stat.X = static_cast<int32>(Num(S, TEXT("x")));
+			Stat.Y = static_cast<int32>(Num(S, TEXT("y")));
+			Out.Add(Stat);
+		}
+	}
+
+	void ParsePlayers(const TSharedPtr<FJsonObject>& Obj, FZztFrame& Out)
+	{
+		if (const TArray<TSharedPtr<FJsonValue>>* Players = Arr(Obj, TEXT("players")))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *Players)
+			{
+				Out.Players.Add(ParsePlayer(V->AsObject()));
+			}
+		}
+	}
+
+	void ParseSnapshot(const TSharedPtr<FJsonObject>& Obj, FZztFrame& Out)
+	{
+		Out.bSnapshot = true;
+		Out.BoardId = static_cast<int32>(Num(Obj, TEXT("boardId")));
+		Out.Tick = static_cast<int32>(Num(Obj, TEXT("tick")));
+		const TSharedPtr<FJsonObject>* You = nullptr;
+		if (Obj->TryGetObjectField(TEXT("you"), You))
+		{
+			Out.bHasYou = true;
+			Out.You = ParsePlayer(*You);
+		}
+		ParsePlayers(Obj, Out);
+		ParseCells(Arr(Obj, TEXT("screen")), Out.Cells);
+		ParseStats(Arr(Obj, TEXT("stats")), Out.Stats);
+		Out.bStatsFull = true;
+	}
+
+	void ParseDiff(const TSharedPtr<FJsonObject>& Obj, FZztFrame& Out)
+	{
+		Out.BoardId = static_cast<int32>(Num(Obj, TEXT("boardId")));
+		Out.Tick = static_cast<int32>(Num(Obj, TEXT("tick")));
+		ParsePlayers(Obj, Out);
+		ParseCells(Arr(Obj, TEXT("cells")), Out.Cells);
+		ParseStats(Arr(Obj, TEXT("stats")), Out.Stats);
+		if (const TArray<TSharedPtr<FJsonValue>>* Gone = Arr(Obj, TEXT("statsGone")))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *Gone)
+			{
+				Out.StatsGone.Add(static_cast<uint32>(V->AsNumber()));
+			}
+		}
+		Obj->TryGetBoolField(TEXT("statsFull"), Out.bStatsFull);
+		if (const TArray<TSharedPtr<FJsonValue>>* World = Arr(Obj, TEXT("world")))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *World)
+			{
+				const TSharedPtr<FJsonObject> E = V->AsObject();
+				FZztWorldEvent Ev;
+				E->TryGetStringField(TEXT("type"), Ev.Type);
+				Ev.Id = static_cast<uint32>(Num(E, TEXT("id")));
+				Ev.Element = static_cast<uint8>(Num(E, TEXT("element")));
+				Ev.FromX = static_cast<int32>(Num(E, TEXT("fromX")));
+				Ev.FromY = static_cast<int32>(Num(E, TEXT("fromY")));
+				Ev.X = static_cast<int32>(Num(E, TEXT("x")));
+				Ev.Y = static_cast<int32>(Num(E, TEXT("y")));
+				Out.World.Add(Ev);
+			}
+		}
+	}
+
+	FString Write(const TSharedRef<FJsonObject>& Obj)
+	{
+		FString Out;
+		const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer =
+			TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+		FJsonSerializer::Serialize(Obj, Writer);
+		return Out;
+	}
+}
+
+bool ZztProtocol::ParseFrame(const FString& Json, FZztFrame& Out, FString& OutType)
+{
+	TSharedPtr<FJsonObject> Obj;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Json);
+	if (!FJsonSerializer::Deserialize(Reader, Obj) || !Obj.IsValid())
+	{
+		return false;
+	}
+	OutType = Obj->GetStringField(TEXT("type"));
+	if (OutType == TEXT("snapshot"))
+	{
+		ParseSnapshot(Obj, Out);
+		return true;
+	}
+	if (OutType == TEXT("boardChange"))
+	{
+		const TSharedPtr<FJsonObject>* Snapshot = nullptr;
+		if (Obj->TryGetObjectField(TEXT("snapshot"), Snapshot))
+		{
+			ParseSnapshot(*Snapshot, Out);
+			return true;
+		}
+		return false;
+	}
+	if (OutType == TEXT("diff"))
+	{
+		ParseDiff(Obj, Out);
+		return true;
+	}
+	return false;
+}
+
+FString ZztProtocol::JoinMessage(const FString& Name)
+{
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("type"), TEXT("join"));
+	Obj->SetStringField(TEXT("name"), Name);
+	Obj->SetBoolField(TEXT("semantic"), true);
+	return Write(Obj);
+}
+
+FString ZztProtocol::InputMessage(int64 PlayerId, uint64 Seq, uint16 Keymask)
+{
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("type"), TEXT("input"));
+	Obj->SetNumberField(TEXT("playerId"), static_cast<double>(PlayerId));
+	Obj->SetNumberField(TEXT("seq"), static_cast<double>(Seq));
+	Obj->SetNumberField(TEXT("dx"), 0);
+	Obj->SetNumberField(TEXT("dy"), 0);
+	Obj->SetBoolField(TEXT("shift"), false);
+	Obj->SetNumberField(TEXT("key"), 0);
+	Obj->SetNumberField(TEXT("keymask"), Keymask);
+	return Write(Obj);
+}
