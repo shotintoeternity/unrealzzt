@@ -14,8 +14,10 @@ void UZztConnection::Connect(const FString& PlayerName)
 	{
 		Url = FromCommandLine;
 	}
-	if (Url.IsEmpty())
+	if (!Url.StartsWith(TEXT("ws://")) && !Url.StartsWith(TEXT("wss://")))
 	{
+		// An unquoted URL in an ini file is cut at its "//", leaving "ws:".
+		OnStatus.Broadcast(FString::Printf(TEXT("server address '%s' is not a ws:// URL; using the default"), *Url));
 		Url = TEXT("ws://127.0.0.1:8080/ws?world=TOWN");
 	}
 
