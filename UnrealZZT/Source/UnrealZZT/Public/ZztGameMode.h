@@ -1,5 +1,6 @@
-// Starts a session: lights the level if it has no lights, places the board,
-// connects to the server, and routes each frame to the board and the pawn.
+// Starts a session: sets the picture up as zztmmo's 3D view draws it (unlit,
+// exact colors), places the board, connects to the server, and routes each
+// frame to the board and the scroll queue.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -8,7 +9,7 @@
 #include "ZztScroll.h"
 #include "ZztGameMode.generated.h"
 
-class AZztBoard;
+class AZztView3D;
 class UZztConnection;
 
 UCLASS()
@@ -22,7 +23,7 @@ public:
 	virtual void StartPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	AZztBoard* GetBoard() const { return Board; }
+	AZztView3D* GetView() const { return View; }
 	UZztConnection* GetConnection() const { return Connection; }
 
 	// The scroll on screen, if any, and the keys that answer it. Each close
@@ -34,12 +35,12 @@ public:
 	void ScrollCancel();
 
 private:
-	void EnsureLighting();
+	void SetUpPicture();
 	void HandleFrame(const FZztFrame& Frame);
 	void HandleStatus(const FString& Status);
 
 	UPROPERTY()
-	TObjectPtr<AZztBoard> Board;
+	TObjectPtr<AZztView3D> View;
 
 	void SendReply(const FZztScrollReply& Reply);
 

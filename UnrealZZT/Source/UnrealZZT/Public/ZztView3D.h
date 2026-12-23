@@ -1,0 +1,108 @@
+// The 60x25 board in three dimensions: zztmmo's engine/web/src/view3d/scene.ts,
+// ported. Every square is classified (ZztClassify) and becomes a floor tile, a
+// block with its own glyph on every face, or a standing card that faces the
+// camera. All of them sample Zeta's 8x14 EGA atlas: foreground where the glyph
+// has ink, background elsewhere, in the exact EGA colors, unlit, with fixed
+// face shades and distance fog.
+//
+// zztmmo's world units (x the column, z the row with south +z, y up, a tile 1
+// wide and 1.75 deep) map to Unreal as X = x, Y = z, Z = y, 100 cm to the unit.
+// Swapping y and z also turns three.js's right-handed space into Unreal's
+// left-handed one, so nothing is mirrored.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ZztBoardModel.h"
+#include "ZztClassify.h"
+#include "ZztView3D.generated.h"
+
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UProceduralMeshComponent;
+class UTexture2D;
+
+UCLASS()
+class UNREALZZT_API AZztView3D : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AZztView3D();
+
+	// Centimeters per zztmmo world unit.
+	static constexpr float UnitCm = 100.f;
+	static constexpr float TileDepth = 14.f / 8.f;
+
+	// zztmmo units to Unreal space (actor-local).
+	static FVector ToUnreal(float X, float Y, float Z) { return FVector(X * UnitCm, Z * UnitCm, Y * UnitCm); }
+	static FVector ToUnreal(const FVector& V) { return ToUnreal(V.X, V.Y, V.Z); }
+
+	void ApplyFrame(const FZztFrame& Frame);
+
+	// The roster's colors, for tinting each player's card (scene.ts tints).
+	void SetRoster(const TArray<FZztPlayer>& Players);
+
+	// A 0-based board cell whose card is not drawn: the viewer's own, in first
+	// person. (-1, -1) for none.
+	void SetHiddenCell(int32 X, int32 Y);
+
+	void SetFog(float NearUnits, float FarUnits);
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+private:
+	struct FQuads
+	{
+		TArray<FVector> Positions;
+		TArray<int32> Triangles;
+		TArray<FVector2D> UV0;
+		TArray<FVector2D> UV1;
+		TArray<FVector2D> UV2;
+		TArray<FVector2D> UV3;
+		TArray<FLinearColor> Colors;
+
+		void Reset();
+		// Four corners in top-left, top-right, bottom-right, bottom-left order
+		// (zztmmo units), textured with one glyph; Span clips the glyph
+		// horizontally, as fractions of its width.
+		void Quad(const FVector (&Points)[4], uint8 Glyph, const FVector& Fg, const FVector& Bg, bool bOpaque, float Shade,
+			float SpanFrom = 0.f, float SpanTo = 1.f);
+	};
+
+	// A standing card, rebuilt facing the camera every frame.
+	struct FCard
+	{
+		FVector Center; // zztmmo units, on the floor
+		uint8 Glyph = 0;
+		FVector Fg;
+		FVector Bg;
+		bool bOpaque = false;
+	};
+
+	void Build();
+	void Surroundings(FQuads& Solid) const;
+	void BuildCards();
+	void CreateAtlas();
+
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> Mesh;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> BaseMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> Material;
+
+	UPROPERTY()
+	TObjectPtr<UTexture2D> Atlas;
+
+	FZztBoardModel Model;
+	TMap<int32, FVector> Tints; // board cell index -> card background
+	TArray<FCard> Cards;
+	FQuads CardQuads;
+	int32 HiddenX = -1;
+	int32 HiddenY = -1;
+	bool bDirty = true;
+};

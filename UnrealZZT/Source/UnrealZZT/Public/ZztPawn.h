@@ -1,30 +1,17 @@
-// The local player's view and hands: a chase camera that follows the player's
-// own stat, and the arrow keys and space bar turned into the server's keymask.
+// The local player's eyes and hands. The eyes are zztmmo's 3D camera rig
+// (ZztCameraRig); the hands are the server's keymask, with zztmmo's 3D keys:
+// the arrows always walk (read in the body's frame at eye level), A/D turn,
+// W/S look (or walk at eye level), V or 3 switch world and classic, F stands
+// up, G ghosts, the wheel zooms, I is the isometric preset.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "ZztCameraRig.h"
 #include "ZztPawn.generated.h"
 
 class UCameraComponent;
-class USpringArmComponent;
 struct FKey;
-
-// Where the player looks from.
-enum class EZztCameraMode : uint8
-{
-	// Above and behind the player's own stat, in perspective, following it.
-	Chase,
-	// Straight down on the whole board with no perspective, framed like the
-	// 80-column text screen: the board on the left three quarters, room for
-	// the sidebar on the right.
-	TopDown,
-	// The whole board from a corner, tilted, with no perspective: a model of
-	// the board on a table.
-	Isometric,
-	// At eye level among the glyphs, facing the way the player last moved.
-	FirstPerson,
-};
 
 UCLASS()
 class UNREALZZT_API AZztPawn : public APawn
@@ -34,45 +21,40 @@ class UNREALZZT_API AZztPawn : public APawn
 public:
 	AZztPawn();
 
-	// The identity of the stat this player controls, from the server's "you".
-	void SetOwnStatIdentity(uint32 Identity) { OwnStatIdentity = Identity; }
-
 	virtual void Tick(float DeltaSeconds) override;
-	virtual void PossessedBy(AController* NewController) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual void PossessedBy(AController* NewController) override;
 
 private:
 	void BindMask(UInputComponent* Input, const FKey& Key, uint16 Bit);
-	void BindPressed(UInputComponent* Input, const FKey& Key, TFunction<void()> Action);
+	void BindPressed(UInputComponent* Input, const FKey& Key, TFunction<void()> Action, bool bRepeat = false);
+	void BindReleased(UInputComponent* Input, const FKey& Key, TFunction<void()> Action);
 	class AZztGameMode* GetMode() const;
+
+	void PressCommandKey(uint8 Key);
+	void Press(uint16 Bit);
+	void Release(uint16 Bit);
 	void PushKeymask();
-	void Zoom(float Direction);
-	void CycleCamera();
-	void ToggleFirstPerson();
-	void ApplyCameraMode();
+
+	// W and S: at eye level they walk (as the up and down arrows, read in the
+	// body's frame); pulled back they tilt the camera. A and D turn.
+	void PressLookKey(float DYaw, float DPitch, uint16 EyeWalkBit);
+	void ReleaseLookKey(uint16 EyeWalkBit);
+	bool AtEyeLevel() const;
+
+	// The body's position in zztmmo world units (index.ts bodyX, bodyZ).
+	void BodyPosition(float& OutX, float& OutZ) const;
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Root;
 
 	UPROPERTY()
-	TObjectPtr<USpringArmComponent> Arm;
-
-	UPROPERTY()
 	TObjectPtr<UCameraComponent> Camera;
 
-	void PressCommandKey(uint8 Key);
-	void Press(uint16 Bit);
-	void Release(uint16 Bit);
+	FZztCameraRig Rig;
 
-	EZztCameraMode CameraMode = EZztCameraMode::Chase;
-	// The overhead view to return to when first person is turned off.
-	EZztCameraMode OverheadMode = EZztCameraMode::Chase;
-	// The direction the player last moved, as a yaw in degrees (0 is north).
-	float FacingYaw = 0.f;
-	float ChaseArmLength = 2400.f;
-
-	uint32 OwnStatIdentity = 0;
 	uint16 HeldKeymask = 0;
+	uint16 EyeWalkMask = 0;
 
 	// The server reads the latest keymask once per tick, so a key pressed and
 	// released between two ticks would never be seen. A release that comes

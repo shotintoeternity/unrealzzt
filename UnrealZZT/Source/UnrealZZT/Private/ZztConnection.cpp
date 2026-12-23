@@ -72,12 +72,16 @@ void UZztConnection::HandleMessage(const FString& Message)
 	{
 		PlayerId = Frame.You.Id;
 		MyStatId = Frame.You.StatId;
+		MyX = Frame.You.X;
+		MyY = Frame.You.Y;
 	}
 	for (const FZztPlayer& Player : Frame.Players)
 	{
 		if (Player.Id == PlayerId)
 		{
 			MyStatId = Player.StatId;
+			MyX = Player.X;
+			MyY = Player.Y;
 		}
 	}
 	OnFrame.Broadcast(Frame);

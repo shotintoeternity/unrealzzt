@@ -1,13 +1,9 @@
 #include "ZztGameMode.h"
 
-#include "Components/DirectionalLightComponent.h"
-#include "Components/SkyAtmosphereComponent.h"
-#include "Components/SkyLightComponent.h"
-#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
-#include "Engine/SkyLight.h"
-#include "EngineUtils.h"
-#include "ZztBoard.h"
+#include "Engine/PostProcessVolume.h"
+#include "HAL/IConsoleManager.h"
+#include "ZztView3D.h"
 #include "ZztConnection.h"
 #include "ZztHud.h"
 #include "ZztPawn.h"
@@ -24,11 +20,11 @@ void AZztGameMode::StartPlay()
 {
 	Super::StartPlay();
 
-	EnsureLighting();
+	SetUpPicture();
 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	Board = GetWorld()->SpawnActor<AZztBoard>(AZztBoard::StaticClass(), FTransform::Identity, Params);
+	View = GetWorld()->SpawnActor<AZztView3D>(AZztView3D::StaticClass(), FTransform::Identity, Params);
 
 	Connection = NewObject<UZztConnection>(this);
 	Connection->OnFrame.AddUObject(this, &AZztGameMode::HandleFrame);
@@ -45,39 +41,57 @@ void AZztGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void AZztGameMode::EnsureLighting()
+void AZztGameMode::SetUpPicture()
 {
-	UWorld* World = GetWorld();
-	if (TActorIterator<ADirectionalLight>(World))
+	// zztmmo's shader writes the exact EGA values to the screen, unlit. Here
+	// the material emits them in linear, so everything between the material
+	// and the screen is made neutral: a fixed exposure of one, no tone curve
+	// or gamut expansion, no bloom, vignette, grain or motion blur, and no
+	// temporal smearing of the nearest-sampled glyphs (antialias: false).
+	APostProcessVolume* Volume = GetWorld()->SpawnActor<APostProcessVolume>();
+	if (Volume)
 	{
-		return; // the level brings its own lighting
+		Volume->bUnbound = true;
+		Volume->Priority = 100.f;
+		FPostProcessSettings& P = Volume->Settings;
+		P.bOverride_AutoExposureMethod = true;
+		P.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+		P.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+		P.AutoExposureApplyPhysicalCameraExposure = false;
+		P.bOverride_AutoExposureBias = true;
+		P.AutoExposureBias = 0.f;
+		P.bOverride_ToneCurveAmount = true;
+		P.ToneCurveAmount = 0.f;
+		P.bOverride_ExpandGamut = true;
+		P.ExpandGamut = 0.f;
+		P.bOverride_BlueCorrection = true;
+		P.BlueCorrection = 0.f;
+		P.bOverride_BloomIntensity = true;
+		P.BloomIntensity = 0.f;
+		P.bOverride_VignetteIntensity = true;
+		P.VignetteIntensity = 0.f;
+		P.bOverride_FilmGrainIntensity = true;
+		P.FilmGrainIntensity = 0.f;
+		P.bOverride_MotionBlurAmount = true;
+		P.MotionBlurAmount = 0.f;
+		P.bOverride_SceneFringeIntensity = true;
+		P.SceneFringeIntensity = 0.f;
 	}
-
-	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(),
-		FTransform(FRotator(-48.f, 35.f, 0.f), FVector::ZeroVector));
-	if (UDirectionalLightComponent* SunLight = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
+	if (IConsoleVariable* AA = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
 	{
-		SunLight->SetMobility(EComponentMobility::Movable);
-		SunLight->SetIntensity(8.f);
-		SunLight->SetAtmosphereSunLight(true);
-	}
-
-	World->SpawnActor<ASkyAtmosphere>(ASkyAtmosphere::StaticClass(), FTransform::Identity);
-
-	ASkyLight* Sky = World->SpawnActor<ASkyLight>(ASkyLight::StaticClass(), FTransform::Identity);
-	if (USkyLightComponent* SkyLight = Sky->GetLightComponent())
-	{
-		SkyLight->SetMobility(EComponentMobility::Movable);
-		SkyLight->bRealTimeCapture = true;
-		SkyLight->RecaptureSky();
+		AA->Set(0, ECVF_SetByCode);
 	}
 }
 
 void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 {
-	if (Frame.bBoardState && Board)
+	if (Frame.bBoardState && View)
 	{
-		Board->ApplyFrame(Frame);
+		View->ApplyFrame(Frame);
+		if (Frame.Players.Num() > 0)
+		{
+			View->SetRoster(Frame.Players);
+		}
 	}
 	if (Frame.bSnapshot && Frame.BoardId != LastBoardId)
 	{
@@ -89,14 +103,6 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 	for (const FZztProtocolEvent& Event : Frame.Events)
 	{
 		Scrolls.Offer(Event, Connection ? Connection->GetMyStatId() : -1);
-	}
-	if (Frame.bHasYou)
-	{
-		APlayerController* Controller = GetWorld()->GetFirstPlayerController();
-		if (AZztPawn* Pawn = Controller ? Cast<AZztPawn>(Controller->GetPawn()) : nullptr)
-		{
-			Pawn->SetOwnStatIdentity(Frame.You.StatIdentity);
-		}
 	}
 }
 

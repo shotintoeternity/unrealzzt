@@ -2,14 +2,14 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/InputComponent.h"
+#include "Engine/GameViewportClient.h"
 #include "Framework/Commands/InputChord.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
-#include "ZztBoard.h"
 #include "ZztConnection.h"
 #include "ZztGameMode.h"
 #include "ZztProtocol.h"
+#include "ZztView3D.h"
 
 AZztPawn::AZztPawn()
 {
@@ -18,17 +18,50 @@ AZztPawn::AZztPawn()
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
 
-	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
-	Arm->SetupAttachment(Root);
-	Arm->TargetArmLength = 2400.f;
-	Arm->SetRelativeRotation(FRotator(-55.f, 0.f, 0.f));
-	Arm->bDoCollisionTest = false;
-	Arm->bEnableCameraLag = true;
-	Arm->CameraLagSpeed = 8.f;
-
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
-	Camera->SetupAttachment(Arm);
-	Camera->SetFieldOfView(60.f);
+	Camera->SetupAttachment(Root);
+	Camera->bConstrainAspectRatio = false;
+	Camera->OrthoNearClipPlane = 0.f;
+	Camera->OrthoFarClipPlane = 1000000.f;
+}
+
+void AZztPawn::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	// Play is all keyboard, with the wheel for zoom, so the pointer is never
+	// captured: it stays visible and free to leave the game window.
+	if (APlayerController* Player = Cast<APlayerController>(NewController))
+	{
+		Player->bShowMouseCursor = true;
+		FInputModeGameAndUI InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		InputMode.SetHideCursorDuringCapture(false);
+		Player->SetInputMode(InputMode);
+	}
+}
+
+AZztGameMode* AZztPawn::GetMode() const
+{
+	return GetWorld() ? GetWorld()->GetAuthGameMode<AZztGameMode>() : nullptr;
+}
+
+void AZztPawn::BodyPosition(float& OutX, float& OutZ) const
+{
+	const AZztGameMode* Mode = GetMode();
+	const UZztConnection* Connection = Mode ? Mode->GetConnection() : nullptr;
+	if (Connection && Connection->GetMyX() > 0)
+	{
+		OutX = Connection->GetMyX() - 0.5f;
+		OutZ = (Connection->GetMyY() - 0.5f) * FZztCameraRig::TileDepth;
+		return;
+	}
+	OutX = Zzt::BoardWidth / 2.f;
+	OutZ = Zzt::BoardHeight / 2.f * FZztCameraRig::TileDepth;
+}
+
+bool AZztPawn::AtEyeLevel() const
+{
+	return Rig.Mode == EZztViewMode::World && Rig.IsFirstPerson() && !Rig.bGhost && !Rig.bIsometric;
 }
 
 void AZztPawn::Tick(float DeltaSeconds)
@@ -51,136 +84,71 @@ void AZztPawn::Tick(float DeltaSeconds)
 			bReleased = true;
 		}
 	}
+	AZztGameMode* Mode = GetMode();
+	if (Mode && Mode->IsScrollOpen() && (HeldKeymask | EyeWalkMask) != 0)
+	{
+		// A scroll freezes this player. Keys held when it opened are dropped,
+		// so closing it does not walk straight back into the object.
+		HeldKeymask = 0;
+		EyeWalkMask = 0;
+		FMemory::Memzero(ReleaseAt, sizeof(ReleaseAt));
+		bReleased = true;
+	}
 	if (bReleased)
 	{
 		PushKeymask();
 	}
 
-	AZztGameMode* Mode = GetMode();
-	if (Mode && Mode->IsScrollOpen() && HeldKeymask != 0)
+	// A ghost flies itself on the arrows, in the frame it is looking through.
+	float BodyX = 0.f;
+	float BodyZ = 0.f;
+	BodyPosition(BodyX, BodyZ);
+	if (Rig.bGhost)
 	{
-		// A scroll freezes this player. Keys held when it opened are dropped,
-		// so closing it does not walk straight back into the object and open
-		// the scroll again; walking resumes on the next press.
-		HeldKeymask = 0;
-		FMemory::Memzero(ReleaseAt, sizeof(ReleaseAt));
-		PushKeymask();
+		const float DX = ((HeldKeymask & Zzt::MaskRight) ? 1.f : 0.f) - ((HeldKeymask & Zzt::MaskLeft) ? 1.f : 0.f);
+		const float DZ = ((HeldKeymask & Zzt::MaskUp) ? 1.f : 0.f) - ((HeldKeymask & Zzt::MaskDown) ? 1.f : 0.f);
+		Rig.DriftGhost(DX, DZ, FMath::Min(DeltaSeconds, 0.1f));
 	}
-	if (!Mode || !Mode->GetBoard() || OwnStatIdentity == 0)
-	{
-		return;
-	}
-	if (CameraMode == EZztCameraMode::TopDown || CameraMode == EZztCameraMode::Isometric)
-	{
-		// The screen's 80 columns: the 60-column board, then 20 for the
-		// sidebar, so the camera centers 10 squares east of the board's middle.
-		const float CenterX = (Zzt::BoardWidth + 1) * 0.5f + (CameraMode == EZztCameraMode::TopDown ? 10.f : 0.f);
-		const float CenterY = (Zzt::BoardHeight + 1) * 0.5f;
-		SetActorLocation(Mode->GetBoard()->GetActorTransform().TransformPosition(Mode->GetBoard()->BoardToWorld(CenterX, CenterY)));
-		return;
-	}
-	FVector Target;
-	if (Mode->GetBoard()->GetStatLocation(OwnStatIdentity, Target))
-	{
-		const FVector Step = Target - GetActorLocation();
-		if (Step.SizeSquared2D() > 1.f)
-		{
-			FacingYaw = Step.Rotation().Yaw;
-		}
-		SetActorLocation(Target);
-		if (CameraMode == EZztCameraMode::FirstPerson)
-		{
-			// Turn smoothly toward the way the player is walking.
-			const FRotator Current = Arm->GetRelativeRotation();
-			const float Yaw = FMath::FixedTurn(Current.Yaw, FacingYaw, DeltaSeconds * 360.f);
-			Arm->SetRelativeRotation(FRotator(-5.f, Yaw, 0.f));
-		}
-	}
-}
 
-void AZztPawn::PossessedBy(AController* NewController)
-{
-	Super::PossessedBy(NewController);
-	// Play is all keyboard, with the wheel for zoom, so the pointer is never
-	// captured: it stays visible and free to leave the game window.
-	if (APlayerController* Player = Cast<APlayerController>(NewController))
+	const FZztCameraPose Pose = Rig.Update(FMath::Min(DeltaSeconds, 0.1f), BodyX, BodyZ);
+	const FVector Eye = AZztView3D::ToUnreal(Pose.Eye);
+	const FVector Look = AZztView3D::ToUnreal(Pose.Look);
+	Camera->SetWorldLocationAndRotation(Eye, (Look - Eye).Rotation());
+	if (Pose.bOrthographic)
 	{
-		Player->bShowMouseCursor = true;
-		FInputModeGameAndUI Mode;
-		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-		Mode.SetHideCursorDuringCapture(false);
-		Player->SetInputMode(Mode);
-	}
-}
-
-void AZztPawn::CycleCamera()
-{
-	switch (CameraMode)
-	{
-	case EZztCameraMode::Chase:
-		CameraMode = EZztCameraMode::TopDown;
-		break;
-	case EZztCameraMode::TopDown:
-		CameraMode = EZztCameraMode::Isometric;
-		break;
-	default:
-		CameraMode = EZztCameraMode::Chase;
-		break;
-	}
-	OverheadMode = CameraMode;
-	ApplyCameraMode();
-}
-
-void AZztPawn::ToggleFirstPerson()
-{
-	CameraMode = CameraMode == EZztCameraMode::FirstPerson ? OverheadMode : EZztCameraMode::FirstPerson;
-	ApplyCameraMode();
-}
-
-void AZztPawn::ApplyCameraMode()
-{
-	Arm->SetRelativeLocation(FVector::ZeroVector);
-	if (CameraMode == EZztCameraMode::Isometric)
-	{
-		Arm->SetRelativeRotation(FRotator(-35.264f, 45.f, 0.f));
-		Arm->TargetArmLength = 30000.f;
-		Arm->bEnableCameraLag = false;
 		Camera->SetProjectionMode(ECameraProjectionMode::Orthographic);
-		Camera->SetOrthoWidth(70.f * AZztBoard::TileSize);
-		return;
-	}
-	if (CameraMode == EZztCameraMode::FirstPerson)
-	{
-		// Eye height a little above a creature's glyph; no arm, so the
-		// camera sits at the player.
-		Arm->SetRelativeLocation(FVector(0.f, 0.f, 0.55f * AZztBoard::TileSize));
-		Arm->SetRelativeRotation(FRotator(-5.f, FacingYaw, 0.f));
-		Arm->TargetArmLength = 0.f;
-		Arm->bEnableCameraLag = false;
-		Camera->SetProjectionMode(ECameraProjectionMode::Perspective);
-		Camera->SetFieldOfView(80.f);
-		return;
-	}
-	Camera->SetFieldOfView(60.f);
-	if (CameraMode == EZztCameraMode::TopDown)
-	{
-		if (Arm->TargetArmLength > 0.f && Arm->TargetArmLength < 10000.f)
-		{
-			ChaseArmLength = Arm->TargetArmLength;
-		}
-		Arm->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-		Arm->TargetArmLength = 20000.f;
-		Arm->bEnableCameraLag = false;
-		Camera->SetProjectionMode(ECameraProjectionMode::Orthographic);
-		// 80 columns of 2 m squares across the view.
-		Camera->SetOrthoWidth(80.f * AZztBoard::TileSize);
+		Camera->SetOrthoWidth(Pose.OrthoWidth * AZztView3D::UnitCm);
 	}
 	else
 	{
-		Arm->SetRelativeRotation(FRotator(-55.f, 0.f, 0.f));
-		Arm->TargetArmLength = ChaseArmLength;
-		Arm->bEnableCameraLag = true;
 		Camera->SetProjectionMode(ECameraProjectionMode::Perspective);
+		// three.js measures the vertical angle; Unreal's camera the horizontal.
+		FVector2D ViewSize(16.f, 9.f);
+		if (GEngine && GEngine->GameViewport)
+		{
+			GEngine->GameViewport->GetViewportSize(ViewSize);
+		}
+		const float Aspect = ViewSize.Y > 0.f ? ViewSize.X / ViewSize.Y : 16.f / 9.f;
+		const float Half = FMath::DegreesToRadians(Pose.VerticalFov) * 0.5f;
+		Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(Half) * Aspect)));
+	}
+
+	if (Mode && Mode->GetView())
+	{
+		float FogNear = 0.f;
+		float FogFar = 0.f;
+		Rig.Fog(FogNear, FogFar);
+		Mode->GetView()->SetFog(FogNear, FogFar);
+		// Your own card is only in the way when you are behind your own eyes.
+		const UZztConnection* Connection = Mode->GetConnection();
+		if (AtEyeLevel() && Connection && Connection->GetMyX() > 0)
+		{
+			Mode->GetView()->SetHiddenCell(Connection->GetMyX() - 1, Connection->GetMyY() - 1);
+		}
+		else
+		{
+			Mode->GetView()->SetHiddenCell(-1, -1);
+		}
 	}
 }
 
@@ -188,76 +156,134 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
+	// The arrows always walk.
 	BindMask(PlayerInputComponent, EKeys::Up, Zzt::MaskUp);
 	BindMask(PlayerInputComponent, EKeys::Down, Zzt::MaskDown);
 	BindMask(PlayerInputComponent, EKeys::Left, Zzt::MaskLeft);
 	BindMask(PlayerInputComponent, EKeys::Right, Zzt::MaskRight);
-	BindMask(PlayerInputComponent, EKeys::W, Zzt::MaskUp);
-	BindMask(PlayerInputComponent, EKeys::S, Zzt::MaskDown);
-	BindMask(PlayerInputComponent, EKeys::A, Zzt::MaskLeft);
-	BindMask(PlayerInputComponent, EKeys::D, Zzt::MaskRight);
 	BindMask(PlayerInputComponent, EKeys::LeftShift, Zzt::MaskShift);
 	BindMask(PlayerInputComponent, EKeys::RightShift, Zzt::MaskShift);
 	BindMask(PlayerInputComponent, EKeys::SpaceBar, Zzt::MaskShoot);
 
-	// Scroll keys: Enter selects a hyperlink or closes, as in the vanilla
-	// text window. Escape closes there too, but in the editor it also ends
-	// Play In Editor, so Backspace is offered alongside it.
-	// 3 (or V) switches between the chase camera and the classic top-down
-	// view, the same keys zztmmo's browser client uses for its 3D view.
-	BindPressed(PlayerInputComponent, EKeys::Three, [this]() { CycleCamera(); });
-	BindPressed(PlayerInputComponent, EKeys::NumPadThree, [this]() { CycleCamera(); });
-	BindPressed(PlayerInputComponent, EKeys::V, [this]() { CycleCamera(); });
+	// input3d.ts: A and D turn, W and S look, or walk at eye level.
+	BindPressed(PlayerInputComponent, EKeys::W, [this]() { PressLookKey(0.f, 1.f, Zzt::MaskUp); }, true);
+	BindPressed(PlayerInputComponent, EKeys::S, [this]() { PressLookKey(0.f, -1.f, Zzt::MaskDown); }, true);
+	BindPressed(PlayerInputComponent, EKeys::A, [this]() { PressLookKey(-1.f, 0.f, 0); }, true);
+	BindPressed(PlayerInputComponent, EKeys::D, [this]() { PressLookKey(1.f, 0.f, 0); }, true);
+	BindReleased(PlayerInputComponent, EKeys::W, [this]() { ReleaseLookKey(Zzt::MaskUp); });
+	BindReleased(PlayerInputComponent, EKeys::S, [this]() { ReleaseLookKey(Zzt::MaskDown); });
 
-	// F stands up into first person and back, as in zztmmo's 3D view.
-	BindPressed(PlayerInputComponent, EKeys::F, [this]() { ToggleFirstPerson(); });
-
-	// M switches between the gray box and the photoreal DOS look.
-	BindPressed(PlayerInputComponent, EKeys::M, [this]()
+	// V or 3: the world or the text screen, as zztmmo's browser client does.
+	auto Cycle = [this]()
 	{
-		AZztGameMode* M = GetMode();
-		if (M && M->GetBoard())
+		float X = 0.f;
+		float Z = 0.f;
+		BodyPosition(X, Z);
+		Rig.SetGhost(false, X, Z);
+		Rig.Cycle();
+	};
+	BindPressed(PlayerInputComponent, EKeys::V, Cycle);
+	BindPressed(PlayerInputComponent, EKeys::Three, Cycle);
+	BindPressed(PlayerInputComponent, EKeys::NumPadThree, Cycle);
+
+	// F stands up into your own square or steps back out; G leaves your body.
+	BindPressed(PlayerInputComponent, EKeys::F, [this]()
+	{
+		if (Rig.Mode == EZztViewMode::World)
 		{
-			M->GetBoard()->ToggleRenderMode();
+			Rig.StandUp();
+			PushKeymask();
 		}
 	});
+	BindPressed(PlayerInputComponent, EKeys::G, [this]()
+	{
+		if (Rig.Mode == EZztViewMode::World)
+		{
+			float X = 0.f;
+			float Z = 0.f;
+			BodyPosition(X, Z);
+			Rig.SetGhost(!Rig.bGhost, X, Z);
+			PushKeymask();
+		}
+	});
+
+	// I: the orthographic isometric preset, an extra beside zztmmo's views.
+	BindPressed(PlayerInputComponent, EKeys::I, [this]() { Rig.ToggleIsometric(); });
 
 	// T lights a torch (ELEMENTS.PAS ElementPlayerTick, the 'T' key).
 	BindPressed(PlayerInputComponent, EKeys::T, [this]() { PressCommandKey('T'); });
 
+	// Scroll keys: Enter selects a hyperlink or closes, as in the vanilla
+	// text window; Escape and Backspace close.
 	BindPressed(PlayerInputComponent, EKeys::Enter, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollChoose(); } });
 	BindPressed(PlayerInputComponent, EKeys::Escape, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollCancel(); } });
 	BindPressed(PlayerInputComponent, EKeys::BackSpace, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollCancel(); } });
 
-	FInputKeyBinding WheelUp(FInputChord(EKeys::MouseScrollUp), IE_Pressed);
-	WheelUp.KeyDelegate.GetDelegateForManualSet().BindLambda([this]() { Zoom(-1.f); });
-	PlayerInputComponent->KeyBindings.Add(WheelUp);
-	FInputKeyBinding WheelDown(FInputChord(EKeys::MouseScrollDown), IE_Pressed);
-	WheelDown.KeyDelegate.GetDelegateForManualSet().BindLambda([this]() { Zoom(1.f); });
-	PlayerInputComponent->KeyBindings.Add(WheelDown);
+	// The wheel moves along zoom.ts's one axis; a wheel notch in a browser is
+	// a delta of about 100, and down pulls out.
+	BindPressed(PlayerInputComponent, EKeys::MouseScrollUp, [this]() { if (Rig.Zoom(-100.f)) { PushKeymask(); } });
+	BindPressed(PlayerInputComponent, EKeys::MouseScrollDown, [this]() { if (Rig.Zoom(100.f)) { PushKeymask(); } });
 }
 
 void AZztPawn::BindMask(UInputComponent* Input, const FKey& Key, uint16 Bit)
 {
-	FInputKeyBinding PressBinding(FInputChord(Key), IE_Pressed);
-	PressBinding.KeyDelegate.GetDelegateForManualSet().BindLambda([this, Bit]() { this->Press(Bit); });
-	Input->KeyBindings.Add(PressBinding);
-
-	FInputKeyBinding ReleaseBinding(FInputChord(Key), IE_Released);
-	ReleaseBinding.KeyDelegate.GetDelegateForManualSet().BindLambda([this, Bit]() { this->Release(Bit); });
-	Input->KeyBindings.Add(ReleaseBinding);
+	BindPressed(Input, Key, [this, Bit]() { this->Press(Bit); });
+	BindReleased(Input, Key, [this, Bit]() { this->Release(Bit); });
 }
 
-void AZztPawn::BindPressed(UInputComponent* Input, const FKey& Key, TFunction<void()> Action)
+void AZztPawn::BindPressed(UInputComponent* Input, const FKey& Key, TFunction<void()> Action, bool bRepeat)
 {
 	FInputKeyBinding Binding(FInputChord(Key), IE_Pressed);
 	Binding.KeyDelegate.GetDelegateForManualSet().BindLambda([Action]() { Action(); });
 	Input->KeyBindings.Add(Binding);
+	if (bRepeat)
+	{
+		// Held keys repeat, so leaning on W walks the gaze up.
+		FInputKeyBinding Repeat(FInputChord(Key), IE_Repeat);
+		Repeat.KeyDelegate.GetDelegateForManualSet().BindLambda([Action]() { Action(); });
+		Input->KeyBindings.Add(Repeat);
+	}
 }
 
-AZztGameMode* AZztPawn::GetMode() const
+void AZztPawn::BindReleased(UInputComponent* Input, const FKey& Key, TFunction<void()> Action)
 {
-	return GetWorld() ? GetWorld()->GetAuthGameMode<AZztGameMode>() : nullptr;
+	FInputKeyBinding Binding(FInputChord(Key), IE_Released);
+	Binding.KeyDelegate.GetDelegateForManualSet().BindLambda([Action]() { Action(); });
+	Input->KeyBindings.Add(Binding);
+}
+
+void AZztPawn::PressLookKey(float DYaw, float DPitch, uint16 EyeWalkBit)
+{
+	AZztGameMode* Mode = GetMode();
+	if (Mode && Mode->IsScrollOpen())
+	{
+		return;
+	}
+	if (EyeWalkBit != 0 && AtEyeLevel())
+	{
+		// At eye level W and S walk, exactly as the up and down arrows do.
+		if (!(EyeWalkMask & EyeWalkBit))
+		{
+			EyeWalkMask |= EyeWalkBit;
+			PushKeymask();
+		}
+		return;
+	}
+	Rig.Look(DYaw, DPitch);
+	if (AtEyeLevel())
+	{
+		// A turn changes which way a held arrow walks.
+		PushKeymask();
+	}
+}
+
+void AZztPawn::ReleaseLookKey(uint16 EyeWalkBit)
+{
+	if (EyeWalkMask & EyeWalkBit)
+	{
+		EyeWalkMask &= ~EyeWalkBit;
+		PushKeymask();
+	}
 }
 
 void AZztPawn::PressCommandKey(uint8 Key)
@@ -322,23 +348,19 @@ void AZztPawn::PushKeymask()
 		return; // Tick sends it once the command key has had its tick
 	}
 	AZztGameMode* Mode = GetMode();
-	if (Mode && Mode->GetConnection())
+	if (!Mode || !Mode->GetConnection())
 	{
-		Mode->GetConnection()->SendKeymask(HeldKeymask);
-	}
-}
-
-void AZztPawn::Zoom(float Direction)
-{
-	if (CameraMode == EZztCameraMode::FirstPerson)
-	{
-		Camera->SetFieldOfView(FMath::Clamp(Camera->FieldOfView + Direction * 5.f, 50.f, 110.f));
 		return;
 	}
-	if (CameraMode == EZztCameraMode::TopDown || CameraMode == EZztCameraMode::Isometric)
+	// A ghost is a way of looking, never of reaching: it sends nothing.
+	uint16 Mask = 0;
+	if (!Rig.bGhost)
 	{
-		Camera->SetOrthoWidth(FMath::Clamp(Camera->OrthoWidth + Direction * 1000.f, 2000.f, 24000.f));
-		return;
+		Mask = HeldKeymask | EyeWalkMask;
+		if (AtEyeLevel())
+		{
+			Mask = ZztInput3D::FacingMask(Mask, Rig.Facing);
+		}
 	}
-	Arm->TargetArmLength = FMath::Clamp(Arm->TargetArmLength + Direction * 300.f, 600.f, 9000.f);
+	Mode->GetConnection()->SendKeymask(Mask);
 }

@@ -45,6 +45,10 @@ public:
 	// it is re-read from every frame's player list.
 	int32 GetMyStatId() const { return MyStatId; }
 
+	// This player's square, 1-based as the protocol sends it; 0 until known.
+	int32 GetMyX() const { return MyX; }
+	int32 GetMyY() const { return MyY; }
+
 	FZztOnFrame OnFrame;
 	FZztOnStatus OnStatus;
 
@@ -57,6 +61,8 @@ private:
 	FString PendingName;
 	int64 PlayerId = 0;
 	int32 MyStatId = -1;
+	int32 MyX = 0;
+	int32 MyY = 0;
 	uint64 Seq = 0;
 	uint16 LastKeymask = 0;
 };
