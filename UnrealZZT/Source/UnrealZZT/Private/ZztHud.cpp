@@ -3,6 +3,7 @@
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
+#include "ZztConnection.h"
 #include "ZztGameMode.h"
 #include "ZztPawn.h"
 #include "ZztScroll.h"
@@ -55,9 +56,51 @@ void AZztHud::DrawHUD()
 		Screen.UpdateSidebar(*Hud);
 	}
 	Screen.DrawView3DRows(bInWorld, Pawn->AtEyeLevel(), Rig.Facing);
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	const bool bBlinkOn = FMath::Fmod(Now, 0.5) < 0.25; // PAUSE_BLINK_MS, 250
+	if (Mode->IsPaused())
+	{
+		// GAME.PAS:1518-1533: the label is written every frame; it is the
+		// player's glyph that alternates with a blank.
+		Screen.DrawPausing();
+		const UZztConnection* Connection = Mode->GetConnection();
+		if (!bInWorld && Connection && Connection->GetMyX() > 0)
+		{
+			if (bBlinkOn)
+			{
+				Screen.Set(Connection->GetMyX() - 1, Connection->GetMyY() - 1, 0x02, 0x1F);
+			}
+			else
+			{
+				Screen.Set(Connection->GetMyX() - 1, Connection->GetMyY() - 1, ' ', 0x0F);
+			}
+		}
+	}
 	if (const FZztScroll* Scroll = Mode->GetScrolls().Current())
 	{
-		Screen.DrawTextWindow(Scroll->Title, Scroll->RawLines, Scroll->Cursor + 1);
+		// modal.ts resolveTitle: once the cursor has moved onto a hyperlink,
+		// the title says what Enter will do.
+		FString Title = Scroll->Title;
+		const int32 Line = Scroll->Cursor;
+		if (Scroll->bMoved && Scroll->RawLines.IsValidIndex(Line) && Scroll->RawLines[Line].StartsWith(TEXT("!")))
+		{
+			Title.Reset();
+			Title.AppendChar(static_cast<TCHAR>(0xAE));
+			Title += Scroll->StatId >= 0 ? TEXT("Press ENTER to select this") : TEXT("Press ENTER for more info");
+			Title.AppendChar(static_cast<TCHAR>(0xAF));
+		}
+		Screen.DrawTextWindow(Title, Scroll->RawLines, Scroll->Cursor + 1, Scroll->bViewingFile);
+	}
+	switch (Mode->GetPrompt())
+	{
+	case EZztPrompt::QuitYesNo:
+		Screen.DrawYesNo(TEXT("End this game? "), bBlinkOn);
+		break;
+	case EZztPrompt::SaveName:
+		Screen.DrawEntry(TEXT("Save game:"), Mode->GetPromptBuffer(), 8, TEXT(".SAV"));
+		break;
+	default:
+		break;
 	}
 
 	FTextureResource* AtlasResource = Atlas->GetResource();

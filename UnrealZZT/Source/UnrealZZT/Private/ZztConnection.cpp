@@ -117,6 +117,34 @@ void UZztConnection::SendScrollReply(int32 StatId, const FString& Label)
 	Socket->Send(ZztProtocol::ScrollReplyMessage(PlayerId, StatId, Label));
 }
 
+void UZztConnection::SendQuitReply(bool bQuit)
+{
+	if (IsConnected() && PlayerId != 0)
+	{
+		Socket->Send(ZztProtocol::QuitReplyMessage(PlayerId, bQuit));
+	}
+}
+
+void UZztConnection::SendSaveFilename(const FString& Name)
+{
+	if (IsConnected() && PlayerId != 0)
+	{
+		Socket->Send(ZztProtocol::SaveFilenameMessage(PlayerId, Name));
+	}
+}
+
+void UZztConnection::Rejoin()
+{
+	const FString Name = PendingName;
+	Close();
+	PlayerId = 0;
+	MyStatId = -1;
+	MyX = 0;
+	MyY = 0;
+	LastKeymask = 0;
+	Connect(Name);
+}
+
 bool UZztConnection::IsConnected() const
 {
 	return Socket.IsValid() && Socket->IsConnected();

@@ -57,6 +57,23 @@ bool FZztScrollQueue::Offer(const FZztProtocolEvent& Event, int32 MyStatId)
 	return true;
 }
 
+void FZztScrollQueue::OfferWindow(const FString& Title, const TArray<FString>& Lines, bool bViewingFile)
+{
+	// openWindow no-ops on an empty list.
+	if (Lines.Num() == 0)
+	{
+		return;
+	}
+	FZztScroll& Window = Queue.AddDefaulted_GetRef();
+	Window.Title = Title;
+	Window.RawLines = Lines;
+	for (const FString& Raw : Lines)
+	{
+		Window.Lines.Add(FZztScrollLine::Parse(Raw));
+	}
+	Window.bViewingFile = bViewingFile;
+}
+
 void FZztScrollQueue::MoveCursor(int32 Delta)
 {
 	if (Queue.Num() == 0)
@@ -64,6 +81,7 @@ void FZztScrollQueue::MoveCursor(int32 Delta)
 		return;
 	}
 	FZztScroll& Scroll = Queue[0];
+	Scroll.bMoved = true;
 	Scroll.Cursor = FMath::Clamp(Scroll.Cursor + Delta, 0, FMath::Max(0, Scroll.Lines.Num() - 1));
 }
 

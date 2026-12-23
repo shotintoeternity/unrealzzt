@@ -33,6 +33,7 @@ private:
 	void BindPressed(UInputComponent* Input, const FKey& Key, TFunction<void()> Action, bool bRepeat = false);
 	void BindReleased(UInputComponent* Input, const FKey& Key, TFunction<void()> Action);
 	class AZztGameMode* GetMode() const;
+	bool PromptHasKeys() const;
 
 	void PressCommandKey(uint8 Key);
 	void Press(uint16 Bit);

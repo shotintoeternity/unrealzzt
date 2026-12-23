@@ -135,6 +135,9 @@ struct FZztProtocolEvent
 	int32 PlayerStatId = -1; // a scroll's reader; -1 is the whole board
 	FString Title;
 	TArray<FString> Lines;
+	FString Filename; // help events name their file
+	FString Error;    // saveResult: empty when the save worked
+	bool bPaused = false; // pause events
 };
 
 struct FZztPlayer
@@ -196,4 +199,14 @@ namespace ZztProtocol
 	// The answer to one scroll: the object's stat id and the hyperlink label
 	// chosen, or an empty label for a plain dismiss.
 	FString ScrollReplyMessage(int64 PlayerId, int32 StatId, const FString& Label);
+
+	// The answer to a quitPrompt ("End this game?").
+	FString QuitReplyMessage(int64 PlayerId, bool bQuit);
+
+	// The answer to a savePrompt: the file name, without .SAV.
+	FString SaveFilenameMessage(int64 PlayerId, const FString& Name);
+
+	// The command bytes that are not letters (zztmmo keys.ts).
+	constexpr uint8 KeyEnter = 13;
+	constexpr uint8 KeyEscape = 27;
 }

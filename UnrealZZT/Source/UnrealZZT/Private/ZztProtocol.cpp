@@ -107,6 +107,9 @@ namespace
 		Ev.StatId = static_cast<int32>(Num(Obj, TEXT("statId")));
 		Ev.PlayerStatId = static_cast<int32>(Num(Obj, TEXT("playerStatId"), -1));
 		Obj->TryGetStringField(TEXT("title"), Ev.Title);
+		Obj->TryGetStringField(TEXT("filename"), Ev.Filename);
+		Obj->TryGetStringField(TEXT("error"), Ev.Error);
+		Obj->TryGetBoolField(TEXT("paused"), Ev.bPaused);
 		if (const TArray<TSharedPtr<FJsonValue>>* Lines = Arr(Obj, TEXT("lines")))
 		{
 			for (const TSharedPtr<FJsonValue>& V : *Lines)
@@ -296,5 +299,23 @@ FString ZztProtocol::ScrollReplyMessage(int64 PlayerId, int32 StatId, const FStr
 	Obj->SetNumberField(TEXT("playerId"), static_cast<double>(PlayerId));
 	Obj->SetNumberField(TEXT("statId"), StatId);
 	Obj->SetStringField(TEXT("label"), Label);
+	return Write(Obj);
+}
+
+FString ZztProtocol::QuitReplyMessage(int64 PlayerId, bool bQuit)
+{
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("type"), TEXT("quitReply"));
+	Obj->SetNumberField(TEXT("playerId"), static_cast<double>(PlayerId));
+	Obj->SetBoolField(TEXT("quit"), bQuit);
+	return Write(Obj);
+}
+
+FString ZztProtocol::SaveFilenameMessage(int64 PlayerId, const FString& Name)
+{
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("type"), TEXT("saveFilename"));
+	Obj->SetNumberField(TEXT("playerId"), static_cast<double>(PlayerId));
+	Obj->SetStringField(TEXT("name"), Name);
 	return Write(Obj);
 }

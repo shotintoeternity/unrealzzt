@@ -7,9 +7,18 @@
 #include "GameFramework/GameModeBase.h"
 #include "ZztProtocol.h"
 #include "ZztScroll.h"
+#include "InputCoreTypes.h"
 #include "ZztGameMode.generated.h"
 
 class AZztView3D;
+
+// A sidebar prompt waiting on the player (modal.ts yesno and entry).
+enum class EZztPrompt : uint8
+{
+	None,
+	QuitYesNo, // GamePromptEndPlay: "End this game? "
+	SaveName,  // SidebarPromptString("Save game:", ".SAV", 8, alphanumeric)
+};
 class UZztConnection;
 
 UCLASS()
@@ -37,6 +46,18 @@ public:
 	void ScrollChoose();
 	void ScrollCancel();
 
+	EZztPrompt GetPrompt() const { return Prompt; }
+	bool IsPromptOpen() const { return Prompt != EZztPrompt::None; }
+	const FString& GetPromptBuffer() const { return PromptBuffer; }
+	// A key typed while a prompt is open; returns whether the prompt took it.
+	bool PromptKey(const FKey& Key);
+	// Whether a prompt took a key this frame, so the key's own binding (which
+	// may run after) does not act on it as well.
+	bool KeyTakenThisFrame() const { return TakenFrame == GFrameCounter; }
+
+	// This player's pause (per player, as in zztmmo).
+	bool IsPaused() const { return bPaused; }
+
 private:
 	void SetUpPicture();
 	void HandleFrame(const FZztFrame& Frame);
@@ -53,5 +74,12 @@ private:
 	FZztScrollQueue Scrolls;
 	FZztHud LastHud;
 	bool bHaveHud = false;
+	EZztPrompt Prompt = EZztPrompt::None;
+	FString PromptBuffer;
+	bool bPaused = false;
+	uint64 TakenFrame = 0;
+
+	bool IsMine(const FZztProtocolEvent& Event) const;
+	void HandleEvent(const FZztProtocolEvent& Event);
 	int32 LastBoardId = -1;
 };

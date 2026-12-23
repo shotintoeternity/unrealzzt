@@ -107,8 +107,144 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 	}
 	for (const FZztProtocolEvent& Event : Frame.Events)
 	{
+		HandleEvent(Event);
+	}
+}
+
+bool AZztGameMode::IsMine(const FZztProtocolEvent& Event) const
+{
+	// main.ts isMine: room-wide broadcasts filtered to this player's own.
+	const int32 Mine = Connection ? Connection->GetMyStatId() : -1;
+	return Mine < 0 || Event.StatId == Mine;
+}
+
+void AZztGameMode::HandleEvent(const FZztProtocolEvent& Event)
+{
+	// main.ts handleProtocolEvent, for the events this client acts on.
+	if (Event.Type == TEXT("scroll"))
+	{
 		Scrolls.Offer(Event, Connection ? Connection->GetMyStatId() : -1);
 	}
+	else if (Event.Type == TEXT("help"))
+	{
+		if (IsMine(Event))
+		{
+			const FString Title = !Event.Title.IsEmpty() ? Event.Title : (!Event.Filename.IsEmpty() ? Event.Filename : FString(TEXT("Help")));
+			Scrolls.OfferWindow(Title, Event.Lines, true);
+		}
+	}
+	else if (Event.Type == TEXT("pause"))
+	{
+		if (IsMine(Event))
+		{
+			bPaused = Event.bPaused;
+		}
+	}
+	else if (Event.Type == TEXT("savePrompt"))
+	{
+		if (IsMine(Event))
+		{
+			Prompt = EZztPrompt::SaveName;
+			PromptBuffer.Reset();
+		}
+	}
+	else if (Event.Type == TEXT("saveResult"))
+	{
+		// Addressed to one client, so not gated by stat.
+		TArray<FString> Lines;
+		Lines.Add(FString());
+		Lines.Add(Event.Error.IsEmpty() ? FString::Printf(TEXT("  Saved as %s.SAV"), *Event.Filename) : FString::Printf(TEXT("  Not saved: %s"), *Event.Error));
+		Lines.Add(FString());
+		Scrolls.OfferWindow(TEXT("Saving"), Lines, true);
+	}
+	else if (Event.Type == TEXT("quitPrompt"))
+	{
+		if (IsMine(Event))
+		{
+			Prompt = EZztPrompt::QuitYesNo;
+		}
+	}
+	else if (Event.Type == TEXT("quit"))
+	{
+		// The room has dropped this player. With no title screen yet, join
+		// again rather than sit on a board that is gone.
+		Scrolls.Clear();
+		Prompt = EZztPrompt::None;
+		bPaused = false;
+		LastBoardId = -1;
+		if (Connection)
+		{
+			Connection->Rejoin();
+		}
+	}
+}
+
+bool AZztGameMode::PromptKey(const FKey& Key)
+{
+	if (Prompt == EZztPrompt::None)
+	{
+		return false;
+	}
+	TakenFrame = GFrameCounter;
+	if (Prompt == EZztPrompt::QuitYesNo)
+	{
+		// modal.ts yesNoKey: Y answers yes; N or Escape answers no.
+		if (Key == EKeys::Y || Key == EKeys::N || Key == EKeys::Escape)
+		{
+			if (Connection)
+			{
+				Connection->SendQuitReply(Key == EKeys::Y);
+			}
+			Prompt = EZztPrompt::None;
+		}
+		return true;
+	}
+	// modal.ts entryKey, alphanumeric, eight wide.
+	if (Key == EKeys::Enter)
+	{
+		// An empty name cancels, as vanilla's prompt does.
+		if (Connection && !PromptBuffer.IsEmpty())
+		{
+			Connection->SendSaveFilename(PromptBuffer);
+		}
+		Prompt = EZztPrompt::None;
+		return true;
+	}
+	if (Key == EKeys::Escape)
+	{
+		Prompt = EZztPrompt::None;
+		return true;
+	}
+	if (Key == EKeys::BackSpace || Key == EKeys::Left)
+	{
+		if (PromptBuffer.Len() > 0)
+		{
+			PromptBuffer.LeftChopInline(1);
+		}
+		return true;
+	}
+	const FString Name = Key.GetFName().ToString();
+	TCHAR Ch = 0;
+	if (Name.Len() == 1 && FChar::IsAlpha(Name[0]))
+	{
+		Ch = FChar::ToUpper(Name[0]);
+	}
+	else
+	{
+		static const TCHAR* Digits[] = {TEXT("Zero"), TEXT("One"), TEXT("Two"), TEXT("Three"), TEXT("Four"), TEXT("Five"), TEXT("Six"), TEXT("Seven"), TEXT("Eight"), TEXT("Nine")};
+		for (int32 D = 0; D < 10; ++D)
+		{
+			if (Name == Digits[D])
+			{
+				Ch = TEXT('0') + D;
+			}
+		}
+	}
+	if (Ch != 0 && PromptBuffer.Len() < 8)
+	{
+		PromptBuffer.AppendChar(Ch);
+	}
+	return true;
 }
 
 void AZztGameMode::ScrollChoose()

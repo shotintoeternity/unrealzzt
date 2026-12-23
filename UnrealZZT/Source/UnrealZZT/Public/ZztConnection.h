@@ -36,6 +36,11 @@ public:
 
 	// Answers one scroll; see FZztScrollQueue.
 	void SendScrollReply(int32 StatId, const FString& Label);
+	void SendQuitReply(bool bQuit);
+	void SendSaveFilename(const FString& Name);
+
+	// After the room has dropped this player (a "quit" event): join again.
+	void Rejoin();
 
 	bool IsConnected() const;
 	int64 GetPlayerId() const { return PlayerId; }

@@ -41,7 +41,14 @@ public:
 	void DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing);
 
 	// textwindow.ts renderTextWindow: frame and lines. LinePos is 1-based.
-	void DrawTextWindow(const FString& Title, const TArray<FString>& Lines, int32 LinePos);
+	void DrawTextWindow(const FString& Title, const TArray<FString>& Lines, int32 LinePos, bool bViewingFile = false);
+
+	// modal.ts: SidebarPromptYesNo and SidebarPromptString.
+	void DrawYesNo(const FString& Message, bool bCursorOn);
+	void DrawEntry(const FString& Label, const FString& Buffer, int32 Width, const FString& Suffix);
+
+	// GAME.PAS:1518-1533: "Pausing..." in the sidebar.
+	void DrawPausing() { Write(64, 5, 0x1F, TEXT("Pausing...")); }
 
 private:
 	FZztScreenCell Cells[Cols * Rows];

@@ -46,6 +46,12 @@ AZztGameMode* AZztPawn::GetMode() const
 	return GetWorld() ? GetWorld()->GetAuthGameMode<AZztGameMode>() : nullptr;
 }
 
+bool AZztPawn::PromptHasKeys() const
+{
+	const AZztGameMode* Mode = GetMode();
+	return Mode && (Mode->IsPromptOpen() || Mode->KeyTakenThisFrame());
+}
+
 void AZztPawn::BodyPosition(float& OutX, float& OutZ) const
 {
 	const AZztGameMode* Mode = GetMode();
@@ -159,6 +165,18 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
+	// A sidebar prompt, when open, takes every key first.
+	FInputKeyBinding AnyKey(FInputChord(EKeys::AnyKey), IE_Pressed);
+	AnyKey.bConsumeInput = false;
+	AnyKey.KeyDelegate.GetDelegateWithKeyForManualSet().BindLambda([this](FKey Key)
+	{
+		if (AZztGameMode* M = GetMode())
+		{
+			M->PromptKey(Key);
+		}
+	});
+	PlayerInputComponent->KeyBindings.Add(AnyKey);
+
 	// The arrows always walk.
 	BindMask(PlayerInputComponent, EKeys::Up, Zzt::MaskUp);
 	BindMask(PlayerInputComponent, EKeys::Down, Zzt::MaskDown);
@@ -213,14 +231,49 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	// I: the orthographic isometric preset, an extra beside zztmmo's views.
 	BindPressed(PlayerInputComponent, EKeys::I, [this]() { Rig.ToggleIsometric(); });
 
-	// T lights a torch (ELEMENTS.PAS ElementPlayerTick, the 'T' key).
+	// The command keys (zztmmo keys.ts COMMAND_ACTIONS): T torch, P pause,
+	// B sound, H help, Q quit. The server answers each.
 	BindPressed(PlayerInputComponent, EKeys::T, [this]() { PressCommandKey('T'); });
+	BindPressed(PlayerInputComponent, EKeys::P, [this]() { PressCommandKey('P'); });
+	BindPressed(PlayerInputComponent, EKeys::B, [this]() { PressCommandKey('B'); });
+	BindPressed(PlayerInputComponent, EKeys::H, [this]() { PressCommandKey('H'); });
+	BindPressed(PlayerInputComponent, EKeys::Q, [this]() { PressCommandKey('Q'); });
 
-	// Scroll keys: Enter selects a hyperlink or closes, as in the vanilla
-	// text window; Escape and Backspace close.
-	BindPressed(PlayerInputComponent, EKeys::Enter, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollChoose(); } });
-	BindPressed(PlayerInputComponent, EKeys::Escape, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollCancel(); } });
-	BindPressed(PlayerInputComponent, EKeys::BackSpace, [this]() { if (AZztGameMode* M = GetMode()) { M->ScrollCancel(); } });
+	// Text window keys: Enter selects a hyperlink or closes, as in the vanilla
+	// text window; Escape and Backspace close. With nothing open, Escape is the
+	// quit prompt (rawKey: GamePromptEndPlay).
+	BindPressed(PlayerInputComponent, EKeys::Enter, [this]()
+	{
+		AZztGameMode* M = GetMode();
+		if (M && !PromptHasKeys())
+		{
+			M->ScrollChoose();
+		}
+	});
+	BindPressed(PlayerInputComponent, EKeys::Escape, [this]()
+	{
+		AZztGameMode* M = GetMode();
+		if (!M || PromptHasKeys())
+		{
+			return;
+		}
+		if (M->IsScrollOpen())
+		{
+			M->ScrollCancel();
+		}
+		else
+		{
+			PressCommandKey(ZztProtocol::KeyEscape);
+		}
+	});
+	BindPressed(PlayerInputComponent, EKeys::BackSpace, [this]()
+	{
+		AZztGameMode* M = GetMode();
+		if (M && !PromptHasKeys())
+		{
+			M->ScrollCancel();
+		}
+	});
 
 	// The wheel moves along zoom.ts's one axis; a wheel notch in a browser is
 	// a delta of about 100, and down pulls out.
@@ -258,8 +311,17 @@ void AZztPawn::BindReleased(UInputComponent* Input, const FKey& Key, TFunction<v
 void AZztPawn::PressLookKey(float DYaw, float DPitch, uint16 EyeWalkBit)
 {
 	AZztGameMode* Mode = GetMode();
-	if (Mode && Mode->IsScrollOpen())
+	if (PromptHasKeys() || (Mode && Mode->IsScrollOpen()))
 	{
+		return;
+	}
+	if (Rig.Mode == EZztViewMode::Classic)
+	{
+		// On the text screen W, A and D are inert and S saves, as in zztmmo.
+		if (EyeWalkBit == Zzt::MaskDown)
+		{
+			PressCommandKey('S');
+		}
 		return;
 	}
 	if (EyeWalkBit != 0 && AtEyeLevel())
@@ -292,7 +354,7 @@ void AZztPawn::ReleaseLookKey(uint16 EyeWalkBit)
 void AZztPawn::PressCommandKey(uint8 Key)
 {
 	AZztGameMode* Mode = GetMode();
-	if (!Mode || !Mode->GetConnection() || Mode->IsScrollOpen())
+	if (!Mode || !Mode->GetConnection() || Mode->IsScrollOpen() || PromptHasKeys())
 	{
 		return;
 	}
@@ -302,6 +364,10 @@ void AZztPawn::PressCommandKey(uint8 Key)
 
 void AZztPawn::Press(uint16 Bit)
 {
+	if (PromptHasKeys())
+	{
+		return;
+	}
 	// While a scroll is open the movement keys drive it instead: up and down
 	// move its cursor, and Shift or Space selects, as in TextWindowSelect.
 	if (AZztGameMode* Mode = GetMode())

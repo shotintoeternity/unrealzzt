@@ -27,6 +27,12 @@ struct FZztScroll
 	TArray<FZztScrollLine> Lines;
 	TArray<FString> RawLines; // as sent, markup included, for the text window
 	int32 Cursor = 0;        // 0-based line the arrows point at
+	// A file being read (help), which draws the "view text" hint and owes the
+	// server no reply.
+	bool bViewingFile = false;
+	// Whether the cursor has moved since the window opened: only then does a
+	// hyperlink line put its prompt in the title (modal.ts resolveTitle).
+	bool bMoved = false;
 };
 
 // The answer the server is owed for one scroll. An empty label is a plain
@@ -43,6 +49,9 @@ public:
 	// Queues a scroll event if it is this player's: their own touch, or one
 	// an object shows the whole board. Returns whether it was queued.
 	bool Offer(const FZztProtocolEvent& Event, int32 MyStatId);
+
+	// Queues a window that owes no reply: help, a save result.
+	void OfferWindow(const FString& Title, const TArray<FString>& Lines, bool bViewingFile);
 
 	bool IsOpen() const { return Queue.Num() > 0; }
 	const FZztScroll* Current() const { return Queue.Num() > 0 ? &Queue[0] : nullptr; }

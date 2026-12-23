@@ -202,7 +202,7 @@ void FZztTextScreen::DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing)
 	Write(65, 21, 0x1F, PadEnd(bInWorld ? TEXT(" Save: press 3") : TEXT(" Save game"), 14));
 }
 
-void FZztTextScreen::DrawTextWindow(const FString& Title, const TArray<FString>& Lines, int32 LinePos)
+void FZztTextScreen::DrawTextWindow(const FString& Title, const TArray<FString>& Lines, int32 LinePos, bool bViewingFile)
 {
 	const FString InnerEmpty = Repeat(TEXT(' '), TwW - 5);
 	const FString InnerLine = Repeat(static_cast<TCHAR>(0xCD), TwW - 5);
@@ -286,6 +286,47 @@ void FZztTextScreen::DrawTextWindow(const FString& Title, const TArray<FString>&
 		{
 			Write(TwX + 2, LineY, 0x1E, StrInnerSep);
 		}
+		else if (LPos == -4 && bViewingFile)
+		{
+			Write(TwX + 2, LineY, 0x1A, TEXT("   Use            to view text,"));
+			Write(TwX + 2 + 7, LineY, 0x1F, Bytes({0x18}) + TEXT(" ") + Bytes({0x19}) + TEXT(", Enter"));
+		}
 	}
 	DrawTitle(0x1E);
+}
+
+void FZztTextScreen::DrawYesNo(const FString& Message, bool bCursorOn)
+{
+	// modal.ts: PROMPT_X 63, PROMPT_Y 5, YESNO_COLOR 0x1f, and the cursor in
+	// 0x9e, whose blink bit the text screen shows as a blink.
+	Write(63, 5, 0x1F, Message);
+	if (bCursorOn)
+	{
+		Write(63 + Message.Len(), 5, 0x1E, TEXT("_"));
+	}
+}
+
+void FZztTextScreen::DrawEntry(const FString& Label, const FString& Buffer, int32 Width, const FString& Suffix)
+{
+	// renderEntry: label right-aligned to column 75 on row 3, then
+	// promptField at 63,5 (arrow row above in 0x1e, text in 0x0f).
+	const int32 X = 63;
+	const int32 Y = 5;
+	if (!Label.IsEmpty())
+	{
+		Write(75 - Label.Len(), 3, 0x1F, Label);
+	}
+	for (int32 I = 0; I < Width; ++I)
+	{
+		Write(X + I, Y, 0x0F, TEXT(" "));
+		Write(X + I, Y - 1, 0x1E, TEXT(" "));
+	}
+	Write(X + Width, Y - 1, 0x1E, TEXT(" "));
+	const uint8 CursorColor = static_cast<uint8>((0x1E / 0x10) * 16 + 0x0F);
+	Write(X + Buffer.Len(), Y - 1, CursorColor, Bytes({0x1F}));
+	Write(X, Y, 0x0F, Buffer);
+	if (!Suffix.IsEmpty())
+	{
+		Write(X + Width, Y, 0x0F, Suffix);
+	}
 }
