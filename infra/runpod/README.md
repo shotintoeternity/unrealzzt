@@ -15,6 +15,24 @@ editor is used through a GPU-accelerated desktop in the browser.
   `0.0.0.0:8081` there) and a persistent volume of about 150 GB at
   `/home/user` for the engine, the project and its derived data.
 
+## What the template needs on these hosts
+
+Found on the first pod (`00slw5qm8dnzub`, RTX 4090, EU-RO-1):
+
+- The image's `/etc/entrypoint.sh` stops at `chown /home/user`: the
+  persistent volume is a network filesystem that refuses ownership changes.
+- It then reads the driver version from `/proc/driver/nvidia/version` by
+  word position, which the open kernel module's wording breaks (it fetches
+  `NVIDIA-Linux-x86_64-for.run`).
+- Past both, Xorg still cannot start: the host refuses modesetting to the
+  container ("Failed to acquire modesetting permission").
+
+So the desktop runs on Xvfb instead (`xvfb-entrypoint.sh`, installed over
+`/etc/entrypoint.sh` after `apt-get install xvfb`, then supervisord reloaded
+with HUP). Vulkan still renders on the GPU and presents into it: `vkcube`
+draws there. The replacement lives on the container disk, so a pod restart
+needs it put back; a copy is kept in `/home/user/xvfb-entrypoint.sh`.
+
 ## Steps
 
 1. Create the pod (stock and price read first; the create waits for a go).

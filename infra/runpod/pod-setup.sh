@@ -20,8 +20,9 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader ||
 
 log "Vulkan (Unreal renders with it on Linux)"
 command -v vulkaninfo >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq vulkan-tools >/dev/null; }
-if vulkaninfo --summary 2>/dev/null | grep -q "NVIDIA"; then
-	vulkaninfo --summary 2>/dev/null | grep -E "deviceName|apiVersion|driverName" | head -6
+# Full output, not --summary: Ubuntu 20.04's vulkaninfo has no --summary.
+if vulkaninfo 2>/dev/null | grep -q "deviceName.*NVIDIA"; then
+	vulkaninfo 2>/dev/null | grep -E "deviceName|apiVersion" | sort -u | head -4
 else
 	echo "VULKAN NOT AVAILABLE: Unreal cannot render on this pod"; exit 2
 fi
