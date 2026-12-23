@@ -95,6 +95,16 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	// Scroll keys: Enter selects a hyperlink or closes, as in the vanilla
 	// text window. Escape closes there too, but in the editor it also ends
 	// Play In Editor, so Backspace is offered alongside it.
+	// M switches between the gray box and the photoreal DOS look.
+	BindPressed(PlayerInputComponent, EKeys::M, [this]()
+	{
+		AZztGameMode* M = GetMode();
+		if (M && M->GetBoard())
+		{
+			M->GetBoard()->ToggleRenderMode();
+		}
+	});
+
 	// T lights a torch (ELEMENTS.PAS ElementPlayerTick, the 'T' key).
 	BindPressed(PlayerInputComponent, EKeys::T, [this]() { PressCommandKey('T'); });
 

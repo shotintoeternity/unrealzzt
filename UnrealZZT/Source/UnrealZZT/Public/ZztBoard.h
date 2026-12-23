@@ -14,6 +14,16 @@ class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+// How the board is drawn. Both read the same frames; only the look differs.
+enum class EZztRenderMode : uint8
+{
+	// One plain block per cell, shaped by element.
+	GrayBox,
+	// Every cell is its glyph from the 8x14 EGA font, extruded in its DOS
+	// colors: the text screen as a physical object.
+	PhotorealDos,
+};
+
 UCLASS()
 class UNREALZZT_API AZztBoard : public AActor
 {
@@ -26,6 +36,10 @@ public:
 	static constexpr float TileSize = 200.f;
 
 	void ApplyFrame(const FZztFrame& Frame);
+
+	EZztRenderMode GetRenderMode() const { return RenderMode; }
+	void SetRenderMode(EZztRenderMode Mode);
+	void ToggleRenderMode();
 
 	// The center of board square (BoardX, BoardY), 1-based, at height Z.
 	// North is +X and east is +Y.
@@ -47,6 +61,14 @@ private:
 	};
 
 	void RebuildBlocks();
+	void RebuildGrayBox();
+	void RebuildDos();
+	// Adds the blocks of glyph Ch, centered on Center (actor space), standing
+	// on Base and extruded Height centimeters, to Out.
+	void AddGlyph(TArray<FTransform>& Out, uint8 Ch, const FVector& Center, float Base, float Height) const;
+	// Photoreal DOS: restyles every stat whose glyph or color changed.
+	void RefreshStatGlyphs();
+	void RecreateStatVisuals();
 	UStaticMeshComponent* MakeStatMesh(const FZztStatView& View);
 	void StyleStatMesh(UStaticMeshComponent* Mesh, const FZztStatView& View);
 	void DestroyStat(uint32 Id);
@@ -78,6 +100,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> BaseMaterial;
+
+	EZztRenderMode RenderMode = EZztRenderMode::PhotorealDos;
+	// The glyph and color each stat is drawn with now, as (Ch << 8 | Color) + 1.
+	TMap<uint32, uint32> StatGlyphs;
 
 	FZztBoardModel Model;
 	TMap<uint32, FStatTween> Tweens;

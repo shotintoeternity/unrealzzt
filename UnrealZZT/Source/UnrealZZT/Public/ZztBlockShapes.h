@@ -31,6 +31,15 @@ namespace ZztBlockShapes
 	// the text, not the tile, and is not drawn as the tile.
 	UNREALZZT_API bool ShowsTile(const FZztCell& Cell);
 
+	// Photoreal DOS mode: how far a cell's glyph is extruded, as a fraction
+	// of a board square. Walls stand tallest, terrain and items lower, text,
+	// water and fog nearly flat. Text written over a tile (a board message)
+	// is drawn as the text it shows, at text height.
+	UNREALZZT_API float DosHeight(const FZztCell& Cell);
+
+	// The thin slab a cell with a background color stands on.
+	constexpr float DosSlabHeight = 0.02f;
+
 	// An unlit square of a dark room, as disclosedElement draws it.
 	inline bool IsFog(const FZztCell& Cell)
 	{

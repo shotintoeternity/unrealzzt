@@ -1,6 +1,7 @@
 #include "ZztBoard.h"
 
 #include "ZztBlockShapes.h"
+#include "ZztFont.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -142,6 +143,65 @@ void AZztBoard::ApplyFrame(const FZztFrame& Frame)
 	{
 		bBlocksDirty = true;
 	}
+	if (RenderMode == EZztRenderMode::PhotorealDos)
+	{
+		RefreshStatGlyphs();
+	}
+}
+
+void AZztBoard::SetRenderMode(EZztRenderMode Mode)
+{
+	if (Mode == RenderMode)
+	{
+		return;
+	}
+	RenderMode = Mode;
+	RecreateStatVisuals();
+	bBlocksDirty = true;
+}
+
+void AZztBoard::ToggleRenderMode()
+{
+	SetRenderMode(RenderMode == EZztRenderMode::GrayBox ? EZztRenderMode::PhotorealDos : EZztRenderMode::GrayBox);
+}
+
+void AZztBoard::RecreateStatVisuals()
+{
+	for (TPair<uint32, TObjectPtr<UStaticMeshComponent>>& Pair : StatMeshes)
+	{
+		if (Pair.Value)
+		{
+			Pair.Value->DestroyComponent();
+		}
+	}
+	StatMeshes.Reset();
+	StatGlyphs.Reset();
+	for (const TPair<uint32, FZztStatView>& Pair : Model.GetStats())
+	{
+		StatMeshes.Add(Pair.Key, MakeStatMesh(Pair.Value));
+	}
+	if (RenderMode == EZztRenderMode::PhotorealDos)
+	{
+		RefreshStatGlyphs();
+	}
+}
+
+void AZztBoard::RefreshStatGlyphs()
+{
+	for (const TPair<uint32, FZztStatView>& Pair : Model.GetStats())
+	{
+		const FZztCell& Cell = Model.CellUnder(Pair.Value.X, Pair.Value.Y);
+		const uint32 Key = ((static_cast<uint32>(Cell.Ch) << 8) | Cell.Color) + 1;
+		if (StatGlyphs.FindRef(Pair.Key) == Key)
+		{
+			continue;
+		}
+		if (TObjectPtr<UStaticMeshComponent>* Mesh = StatMeshes.Find(Pair.Key))
+		{
+			StyleStatMesh(*Mesh, Pair.Value);
+			StatGlyphs.Add(Pair.Key, Key);
+		}
+	}
 }
 
 void AZztBoard::DestroyStat(uint32 Id)
@@ -154,6 +214,7 @@ void AZztBoard::DestroyStat(uint32 Id)
 		}
 	}
 	StatMeshes.Remove(Id);
+	StatGlyphs.Remove(Id);
 	Tweens.Remove(Id);
 }
 
@@ -181,17 +242,49 @@ FLinearColor AZztBoard::CellForeground(int32 BoardX, int32 BoardY) const
 
 UStaticMeshComponent* AZztBoard::MakeStatMesh(const FZztStatView& View)
 {
-	UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(this);
+	UStaticMeshComponent* Mesh = nullptr;
+	if (RenderMode == EZztRenderMode::PhotorealDos)
+	{
+		// The stat's glyph as blocks that move together; RefreshStatGlyphs
+		// fills them in once the cell under the stat is known.
+		UInstancedStaticMeshComponent* Glyph = NewObject<UInstancedStaticMeshComponent>(this);
+		Glyph->SetStaticMesh(CubeMesh);
+		Mesh = Glyph;
+	}
+	else
+	{
+		Mesh = NewObject<UStaticMeshComponent>(this);
+	}
 	Mesh->SetupAttachment(Root);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->RegisterComponent();
-	StyleStatMesh(Mesh, View);
+	if (RenderMode == EZztRenderMode::GrayBox)
+	{
+		StyleStatMesh(Mesh, View);
+	}
 	return Mesh;
 }
 
 void AZztBoard::StyleStatMesh(UStaticMeshComponent* Mesh, const FZztStatView& View)
 {
 	using namespace Zzt;
+	if (UInstancedStaticMeshComponent* Glyph = Cast<UInstancedStaticMeshComponent>(Mesh))
+	{
+		const FZztCell& Cell = Model.CellUnder(View.X, View.Y);
+		TArray<FTransform> Blocks;
+		AddGlyph(Blocks, Cell.Ch, FVector::ZeroVector, 0.f, ZztBlockShapes::DosHeight(Cell) * TileSize);
+		Glyph->ClearInstances();
+		if (Blocks.Num() > 0)
+		{
+			Glyph->AddInstances(Blocks, false);
+		}
+		if (UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(BaseMaterial, this))
+		{
+			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(DosPalette[Cell.Color & 0x0F]));
+			Glyph->SetMaterial(0, Material);
+		}
+		return;
+	}
 	FStatShape Shape;
 	Shape.Mesh = CubeMesh;
 	switch (View.Element)
@@ -234,6 +327,79 @@ void AZztBoard::StyleStatMesh(UStaticMeshComponent* Mesh, const FZztStatView& Vi
 }
 
 void AZztBoard::RebuildBlocks()
+{
+	if (RenderMode == EZztRenderMode::PhotorealDos)
+	{
+		RebuildDos();
+	}
+	else
+	{
+		RebuildGrayBox();
+	}
+}
+
+void AZztBoard::AddGlyph(TArray<FTransform>& Out, uint8 Ch, const FVector& Center, float Base, float Height) const
+{
+	if (Ch == 0 || Ch == ' ' || Ch == 255 || Height <= 0.f)
+	{
+		return;
+	}
+	// A glyph pixel is a board square split 8 ways east-west and 14 ways
+	// north-south. East is +Y and south is -X, matching BoardToWorld.
+	const float PixelEast = TileSize / ZztFont::GlyphWidth;
+	const float PixelSouth = TileSize / ZztFont::GlyphHeight;
+	for (const FZztGlyphRect& Rect : ZztFont::Rects(Ch))
+	{
+		const float East = (Rect.X + Rect.W * 0.5f) * PixelEast - TileSize * 0.5f;
+		const float South = (Rect.Y + Rect.H * 0.5f) * PixelSouth - TileSize * 0.5f;
+		const FVector Location = Center + FVector(-South, East, Base + Height * 0.5f);
+		const FVector Size(Rect.H * PixelSouth / BasicMeshSize, Rect.W * PixelEast / BasicMeshSize, Height / BasicMeshSize);
+		Out.Add(FTransform(FRotator::ZeroRotator, Location, Size));
+	}
+}
+
+void AZztBoard::RebuildDos()
+{
+	TSet<int32> StatSquares;
+	for (const TPair<uint32, FZztStatView>& Pair : Model.GetStats())
+	{
+		StatSquares.Add((Pair.Value.Y - 1) * Zzt::BoardWidth + (Pair.Value.X - 1));
+	}
+
+	TArray<TArray<FTransform>> PerLayer;
+	PerLayer.SetNum(BlockLayers.Num());
+	const float SlabCm = ZztBlockShapes::DosSlabHeight * TileSize;
+	for (int32 Index = 0; Index < Zzt::BoardWidth * Zzt::BoardHeight; ++Index)
+	{
+		if (StatSquares.Contains(Index))
+		{
+			continue;
+		}
+		const FZztCell& Cell = Model.CellAt(Index % Zzt::BoardWidth, Index / Zzt::BoardWidth);
+		const FVector Center = BoardToWorld(static_cast<float>(Index % Zzt::BoardWidth + 1), static_cast<float>(Index / Zzt::BoardWidth + 1), 0.f);
+		const int32 Background = (Cell.Color >> 4) & 0x07;
+		float Base = 0.f;
+		if (Background != 0)
+		{
+			const FVector Slab = Center + FVector(0.f, 0.f, SlabCm * 0.5f);
+			PerLayer[Background].Add(FTransform(FRotator::ZeroRotator, Slab,
+				FVector(TileSize / BasicMeshSize, TileSize / BasicMeshSize, SlabCm / BasicMeshSize)));
+			Base = SlabCm;
+		}
+		AddGlyph(PerLayer[Cell.Color & 0x0F], Cell.Ch, Center, Base, ZztBlockShapes::DosHeight(Cell) * TileSize);
+	}
+
+	for (int32 Layer = 0; Layer < BlockLayers.Num(); ++Layer)
+	{
+		BlockLayers[Layer]->ClearInstances();
+		if (PerLayer[Layer].Num() > 0)
+		{
+			BlockLayers[Layer]->AddInstances(PerLayer[Layer], false);
+		}
+	}
+}
+
+void AZztBoard::RebuildGrayBox()
 {
 	TSet<int32> StatSquares;
 	for (const TPair<uint32, FZztStatView>& Pair : Model.GetStats())
@@ -295,7 +461,9 @@ void AZztBoard::Tick(float DeltaSeconds)
 		{
 			const float A = FMath::SmoothStep(0.f, 1.f, Tween.Alpha);
 			FVector Location = FMath::Lerp(Tween.From, Tween.To, A);
-			Location.Z = (*Mesh)->GetRelativeScale3D().Z * BasicMeshSize * 0.5f;
+			// A glyph's blocks carry their own height; a gray-box mesh is
+			// centered, so it is lifted by half its height.
+			Location.Z = Cast<UInstancedStaticMeshComponent>(*Mesh) ? 0.f : (*Mesh)->GetRelativeScale3D().Z * BasicMeshSize * 0.5f;
 			(*Mesh)->SetRelativeLocation(Location);
 		}
 	}

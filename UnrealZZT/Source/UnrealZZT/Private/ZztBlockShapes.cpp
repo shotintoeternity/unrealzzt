@@ -113,3 +113,70 @@ int32 ZztBlockShapes::LayerFor(const FZztCell& Cell, const FZztBlockShape& Shape
 	}
 	return Shape.bBackgroundColor ? ((Cell.Color >> 4) & 0x07) : (Cell.Color & 0x0F);
 }
+
+float ZztBlockShapes::DosHeight(const FZztCell& Cell)
+{
+	using namespace Zzt;
+	if (!ShowsTile(Cell))
+	{
+		return 0.06f;
+	}
+	switch (Cell.Element)
+	{
+	case Solid:
+	case Normal:
+	case Breakable:
+	case Fake:
+	case BlinkWall:
+	case Line:
+		return 0.5f;
+	case Boulder:
+	case SliderNS:
+	case SliderEW:
+	case Ricochet:
+	case Door:
+		return 0.35f;
+	case Player:
+	case Object:
+	case Lion:
+	case Tiger:
+	case Bear:
+	case Ruffian:
+	case Slime:
+	case Shark:
+	case CentipedeHead:
+	case CentipedeSegment:
+	case SpinningGun:
+	case Pusher:
+	case Duplicator:
+	case Passage:
+	case Transporter:
+		return 0.3f;
+	case Forest:
+		return 0.25f;
+	case Ammo:
+	case Torch:
+	case Gem:
+	case Key:
+	case Energizer:
+	case Scroll:
+	case Bomb:
+		return 0.2f;
+	case Bullet:
+	case Star:
+		return 0.15f;
+	case Water:
+		return 0.04f;
+	default:
+		break;
+	}
+	if (Cell.Element >= TextBlue && Cell.Element <= TextWhite)
+	{
+		return 0.06f;
+	}
+	if (IsFog(Cell))
+	{
+		return 0.03f;
+	}
+	return 0.1f;
+}
