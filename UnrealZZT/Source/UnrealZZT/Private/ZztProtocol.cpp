@@ -128,6 +128,34 @@ namespace
 		}
 	}
 
+	void ParseHud(const TSharedPtr<FJsonObject>& Obj, FZztFrame& Out)
+	{
+		const TSharedPtr<FJsonObject>* Hud = nullptr;
+		if (!Obj->TryGetObjectField(TEXT("hud"), Hud) || !Hud->IsValid())
+		{
+			return;
+		}
+		Out.bHasHud = true;
+		FZztHud& H = Out.Hud;
+		H.Health = static_cast<int32>(Num(*Hud, TEXT("health")));
+		H.Ammo = static_cast<int32>(Num(*Hud, TEXT("ammo")));
+		H.Gems = static_cast<int32>(Num(*Hud, TEXT("gems")));
+		H.Torches = static_cast<int32>(Num(*Hud, TEXT("torches")));
+		H.TorchTicks = static_cast<int32>(Num(*Hud, TEXT("torchTicks")));
+		H.EnergizerTicks = static_cast<int32>(Num(*Hud, TEXT("energizerTicks")));
+		H.Score = static_cast<int32>(Num(*Hud, TEXT("score")));
+		H.BoardTimeSec = static_cast<int32>(Num(*Hud, TEXT("boardTimeSec")));
+		H.TimeLimitSec = static_cast<int32>(Num(*Hud, TEXT("timeLimitSec")));
+		(*Hud)->TryGetBoolField(TEXT("soundEnabled"), H.bSoundEnabled);
+		if (const TArray<TSharedPtr<FJsonValue>>* Keys = Arr(*Hud, TEXT("keys")))
+		{
+			for (int32 I = 0; I < 7 && I < Keys->Num(); ++I)
+			{
+				H.Keys[I] = (*Keys)[I]->AsBool();
+			}
+		}
+	}
+
 	void ParseSnapshot(const TSharedPtr<FJsonObject>& Obj, FZztFrame& Out)
 	{
 		Out.bSnapshot = true;
@@ -144,6 +172,7 @@ namespace
 		ParseStats(Arr(Obj, TEXT("stats")), Out.Stats);
 		Out.bStatsFull = true;
 		ParseEvents(Obj, Out);
+		ParseHud(Obj, Out);
 	}
 
 	void ParseDiff(const TSharedPtr<FJsonObject>& Obj, FZztFrame& Out)
@@ -162,6 +191,7 @@ namespace
 		}
 		Obj->TryGetBoolField(TEXT("statsFull"), Out.bStatsFull);
 		ParseEvents(Obj, Out);
+		ParseHud(Obj, Out);
 		if (const TArray<TSharedPtr<FJsonValue>>* World = Arr(Obj, TEXT("world")))
 		{
 			for (const TSharedPtr<FJsonValue>& V : *World)

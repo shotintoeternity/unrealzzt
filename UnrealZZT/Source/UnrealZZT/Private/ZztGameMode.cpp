@@ -100,6 +100,11 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 		Scrolls.Clear();
 		LastBoardId = Frame.BoardId;
 	}
+	if (Frame.bHasHud)
+	{
+		LastHud = Frame.Hud;
+		bHaveHud = true;
+	}
 	for (const FZztProtocolEvent& Event : Frame.Events)
 	{
 		Scrolls.Offer(Event, Connection ? Connection->GetMyStatId() : -1);

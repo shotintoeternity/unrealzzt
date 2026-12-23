@@ -25,6 +25,7 @@ struct FZztScroll
 	int32 PlayerStatId = -1; // who touched it; -1 is the whole board
 	FString Title;
 	TArray<FZztScrollLine> Lines;
+	TArray<FString> RawLines; // as sent, markup included, for the text window
 	int32 Cursor = 0;        // 0-based line the arrows point at
 };
 

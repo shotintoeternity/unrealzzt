@@ -25,6 +25,9 @@ public:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void PossessedBy(AController* NewController) override;
 
+	const FZztCameraRig& GetRig() const { return Rig; }
+	bool AtEyeLevel() const;
+
 private:
 	void BindMask(UInputComponent* Input, const FKey& Key, uint16 Bit);
 	void BindPressed(UInputComponent* Input, const FKey& Key, TFunction<void()> Action, bool bRepeat = false);
@@ -40,7 +43,6 @@ private:
 	// body's frame); pulled back they tilt the camera. A and D turn.
 	void PressLookKey(float DYaw, float DPitch, uint16 EyeWalkBit);
 	void ReleaseLookKey(uint16 EyeWalkBit);
-	bool AtEyeLevel() const;
 
 	// The body's position in zztmmo world units (index.ts bodyX, bodyZ).
 	void BodyPosition(float& OutX, float& OutZ) const;

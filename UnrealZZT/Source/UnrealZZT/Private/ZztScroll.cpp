@@ -53,6 +53,7 @@ bool FZztScrollQueue::Offer(const FZztProtocolEvent& Event, int32 MyStatId)
 	{
 		Scroll.Lines.Add(FZztScrollLine::Parse(Raw));
 	}
+	Scroll.RawLines = Event.Lines;
 	return true;
 }
 

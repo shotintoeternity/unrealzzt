@@ -15,6 +15,10 @@ namespace
 	constexpr float OrbitPitchStep = 0.12f;
 	// zoom.ts
 	constexpr float ZoomRate = 0.004f;
+	// Classic and isometric look from this far off through a lens narrow
+	// enough to frame OrthoWidth, which is as good as flat and avoids the
+	// engine's orthographic camera placing the view off centre.
+	constexpr float FlatDistance = 2000.f;
 
 	// clampTarget: a following camera stops scrolling at the board's edge,
 	// with margins that grow with distance until they meet in the middle.
@@ -159,8 +163,9 @@ void FZztCameraRig::Fog(float& OutNear, float& OutFar) const
 {
 	if (Mode == EZztViewMode::Classic || bIsometric)
 	{
-		OutNear = OrbitMax * 2.f;
-		OutFar = OrbitMax * 4.f;
+		// These look from far off through a narrow lens; the fog stays past them.
+		OutNear = FlatDistance * 4.f;
+		OutFar = FlatDistance * 8.f;
 		return;
 	}
 	if (bFirstPerson)
@@ -185,7 +190,7 @@ FZztCameraPose FZztCameraRig::Update(float DeltaSeconds, float PlayerX, float Pl
 		Pose.bOrthographic = true;
 		if (bIsometric && Mode == EZztViewMode::World)
 		{
-			const float Far = 200.f;
+			const float Far = FlatDistance;
 			const float Elev = FMath::DegreesToRadians(35.264f);
 			const float Azimuth = FMath::DegreesToRadians(45.f);
 			Pose.Look = Center;
@@ -197,7 +202,7 @@ FZztCameraPose FZztCameraRig::Update(float DeltaSeconds, float PlayerX, float Pl
 			const FVector ScreenCenter(40.f, 0.f, BoardD / 2.f);
 			Pose.Look = ScreenCenter;
 			// A hair off vertical so "up" on screen stays north.
-			Pose.Eye = ScreenCenter + FVector(0.f, 200.f, 0.01f);
+			Pose.Eye = ScreenCenter + FVector(0.f, FlatDistance, 0.01f);
 			Pose.OrthoWidth = 80.f;
 		}
 		bSnapNext = false;

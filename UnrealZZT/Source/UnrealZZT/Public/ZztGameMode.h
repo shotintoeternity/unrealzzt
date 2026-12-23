@@ -24,6 +24,9 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	AZztView3D* GetView() const { return View; }
+
+	// The player's latest sidebar numbers, once a frame has carried them.
+	const FZztHud* GetHud() const { return bHaveHud ? &LastHud : nullptr; }
 	UZztConnection* GetConnection() const { return Connection; }
 
 	// The scroll on screen, if any, and the keys that answer it. Each close
@@ -48,5 +51,7 @@ private:
 	TObjectPtr<UZztConnection> Connection;
 
 	FZztScrollQueue Scrolls;
+	FZztHud LastHud;
+	bool bHaveHud = false;
 	int32 LastBoardId = -1;
 };

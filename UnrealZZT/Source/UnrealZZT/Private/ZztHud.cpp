@@ -1,20 +1,22 @@
 #include "ZztHud.h"
 
+#include "CanvasItem.h"
 #include "Engine/Canvas.h"
-#include "Engine/Engine.h"
-#include "Engine/Font.h"
+#include "Engine/Texture2D.h"
 #include "ZztGameMode.h"
+#include "ZztPawn.h"
 #include "ZztScroll.h"
+#include "ZztView3D.h"
 
 namespace
 {
-	// DOS colors of TXTWIND.PAS: $1E body, $1F headings, $1D hyperlink
-	// arrow, $1C the cursor arrows, all on blue.
-	const FLinearColor WindowBlue(FColor(0x00, 0x00, 0xAA));
-	const FLinearColor BodyYellow(FColor(0xFF, 0xFF, 0x55));
-	const FLinearColor HeadingWhite(FColor(0xFF, 0xFF, 0xFF));
-	const FLinearColor LinkMagenta(FColor(0xFF, 0x55, 0xFF));
-	const FLinearColor CursorRed(FColor(0xFF, 0x55, 0x55));
+	// palette.ts: the sixteen EGA colors, in DOS attribute order.
+	const FColor Ega[16] = {
+		FColor(0x00, 0x00, 0x00), FColor(0x00, 0x00, 0xAA), FColor(0x00, 0xAA, 0x00), FColor(0x00, 0xAA, 0xAA),
+		FColor(0xAA, 0x00, 0x00), FColor(0xAA, 0x00, 0xAA), FColor(0xAA, 0x55, 0x00), FColor(0xAA, 0xAA, 0xAA),
+		FColor(0x55, 0x55, 0x55), FColor(0x55, 0x55, 0xFF), FColor(0x55, 0xFF, 0x55), FColor(0x55, 0xFF, 0xFF),
+		FColor(0xFF, 0x55, 0x55), FColor(0xFF, 0x55, 0xFF), FColor(0xFF, 0xFF, 0x55), FColor(0xFF, 0xFF, 0xFF),
+	};
 }
 
 void AZztHud::DrawHUD()
@@ -22,69 +24,70 @@ void AZztHud::DrawHUD()
 	Super::DrawHUD();
 
 	const AZztGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AZztGameMode>() : nullptr;
-	const FZztScroll* Scroll = Mode ? Mode->GetScrolls().Current() : nullptr;
-	if (!Scroll || !Canvas || !GEngine)
+	const AZztPawn* Pawn = Cast<AZztPawn>(GetOwningPawn());
+	AZztView3D* View = Mode ? Mode->GetView() : nullptr;
+	UTexture2D* Atlas = View ? View->GetAtlas() : nullptr;
+	if (!Canvas || !Mode || !Pawn || !View || !Atlas)
 	{
 		return;
 	}
 
-	UFont* Font = GEngine->GetMediumFont();
-	const float Scale = FMath::Max(1.f, Canvas->ClipY / 1080.f);
-	float CharW = 0.f;
-	float LineH = 0.f;
-	GetTextSize(TEXT("M"), CharW, LineH, Font, Scale);
-	LineH *= 1.15f;
+	const FZztCameraRig& Rig = Pawn->GetRig();
+	const bool bInWorld = Rig.Mode == EZztViewMode::World;
 
-	// About the vanilla window's shape: 50 columns of text, centered.
-	const float W = FMath::Min(Canvas->ClipX * 0.9f, CharW * 56.f);
-	const float H = Canvas->ClipY * 0.7f;
-	const float X = (Canvas->ClipX - W) * 0.5f;
-	const float Y = (Canvas->ClipY - H) * 0.5f;
-	DrawRect(WindowBlue, X, Y, W, H);
-
-	float TitleW = 0.f;
-	float TitleH = 0.f;
-	GetTextSize(Scroll->Title, TitleW, TitleH, Font, Scale);
-	DrawText(Scroll->Title, HeadingWhite, X + (W - TitleW) * 0.5f, Y + LineH * 0.4f, Font, Scale);
-
-	const float BodyTop = Y + LineH * 2.f;
-	const float BodyBottom = Y + H - LineH * 2.f;
-	const int32 Visible = FMath::Max(1, FMath::FloorToInt((BodyBottom - BodyTop) / LineH));
-	// The cursor line sits mid-window, as in TextWindowDraw.
-	const int32 First = Scroll->Cursor - Visible / 2;
-	for (int32 Row = 0; Row < Visible; ++Row)
+	Screen.Clear();
+	if (!bInWorld)
 	{
-		const int32 Index = First + Row;
-		const float LineY = BodyTop + Row * LineH;
-		if (Index == Scroll->Cursor)
+		// The classic view is the text screen itself: the board as ZZT drew it.
+		const FZztBoardModel& Model = View->GetModel();
+		for (int32 Y = 0; Y < FZztTextScreen::Rows; ++Y)
 		{
-			DrawText(TEXT(">>"), CursorRed, X + CharW, LineY, Font, Scale);
-			DrawText(TEXT("<<"), CursorRed, X + W - CharW * 3.f, LineY, Font, Scale);
+			for (int32 X = 0; X < FZztTextScreen::BoardCols; ++X)
+			{
+				const FZztCell& Cell = Model.CellAt(X, Y);
+				Screen.Set(X, Y, Cell.Ch, Cell.Color);
+			}
 		}
-		if (!Scroll->Lines.IsValidIndex(Index))
-		{
-			continue;
-		}
-		const FZztScrollLine& Line = Scroll->Lines[Index];
-		float TextX = X + CharW * 4.f;
-		if (Line.bHyperlink)
-		{
-			DrawText(TEXT(">"), LinkMagenta, TextX + CharW * 2.f, LineY, Font, Scale);
-			TextX += CharW * 5.f;
-		}
-		else if (Line.bCentered)
-		{
-			float LineW = 0.f;
-			float Unused = 0.f;
-			GetTextSize(Line.Text, LineW, Unused, Font, Scale);
-			TextX = X + (W - LineW) * 0.5f;
-		}
-		DrawText(Line.Text, Line.bBold ? HeadingWhite : BodyYellow, TextX, LineY, Font, Scale);
+	}
+	Screen.DrawSidebar();
+	if (const FZztHud* Hud = Mode->GetHud())
+	{
+		Screen.UpdateSidebar(*Hud);
+	}
+	Screen.DrawView3DRows(bInWorld, Pawn->AtEyeLevel(), Rig.Facing);
+	if (const FZztScroll* Scroll = Mode->GetScrolls().Current())
+	{
+		Screen.DrawTextWindow(Scroll->Title, Scroll->RawLines, Scroll->Cursor + 1);
 	}
 
-	const FString Hint = TEXT("Up/Down move   Enter select or close   Backspace close");
-	float HintW = 0.f;
-	float HintH = 0.f;
-	GetTextSize(Hint, HintW, HintH, Font, Scale * 0.8f);
-	DrawText(Hint, BodyYellow, X + (W - HintW) * 0.5f, Y + H - LineH * 1.3f, Font, Scale * 0.8f);
+	FTextureResource* AtlasResource = Atlas->GetResource();
+	if (!AtlasResource)
+	{
+		return;
+	}
+	const float CellW = Canvas->ClipX / FZztTextScreen::Cols;
+	const float CellH = Canvas->ClipY / FZztTextScreen::Rows;
+	for (int32 Y = 0; Y < FZztTextScreen::Rows; ++Y)
+	{
+		const float Y0 = FMath::FloorToFloat(Y * CellH);
+		const float Y1 = FMath::FloorToFloat((Y + 1) * CellH);
+		for (int32 X = 0; X < FZztTextScreen::Cols; ++X)
+		{
+			const FZztScreenCell& Cell = Screen.At(X, Y);
+			if (!Cell.bSet)
+			{
+				continue;
+			}
+			const float X0 = FMath::FloorToFloat(X * CellW);
+			const float X1 = FMath::FloorToFloat((X + 1) * CellW);
+			DrawRect(FLinearColor(Ega[(Cell.Color >> 4) & 0x0F]), X0, Y0, X1 - X0, Y1 - Y0);
+			// The glyph's cell of the 32x8 atlas, white ink tinted to the
+			// foreground.
+			const FVector2D UV0((Cell.Ch % 32) / 32.f, (Cell.Ch / 32) / 8.f);
+			const FVector2D UV1(UV0.X + 1.f / 32.f, UV0.Y + 1.f / 8.f);
+			FCanvasTileItem Glyph(FVector2D(X0, Y0), AtlasResource, FVector2D(X1 - X0, Y1 - Y0), UV0, UV1, FLinearColor(Ega[Cell.Color & 0x0F]));
+			Glyph.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Glyph);
+		}
+	}
 }

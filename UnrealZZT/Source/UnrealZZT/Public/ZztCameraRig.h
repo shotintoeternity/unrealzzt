@@ -24,8 +24,10 @@ struct FZztCameraPose
 	FVector Eye = FVector::ZeroVector;  // zztmmo units
 	FVector Look = FVector::ZeroVector; // zztmmo units
 	float VerticalFov = 58.f;           // degrees, as three.js measures it
+	// A flat view (classic, isometric): framed to OrthoWidth units across,
+	// drawn through a narrow perspective lens from far away.
 	bool bOrthographic = false;
-	float OrthoWidth = 80.f;            // zztmmo units across the view
+	float OrthoWidth = 80.f;
 };
 
 class UNREALZZT_API FZztCameraRig

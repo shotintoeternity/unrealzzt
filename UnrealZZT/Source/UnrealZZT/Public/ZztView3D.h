@@ -49,6 +49,9 @@ public:
 
 	void SetFog(float NearUnits, float FarUnits);
 
+	const FZztBoardModel& GetModel() const { return Model; }
+	UTexture2D* GetAtlas() const { return Atlas; }
+
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 

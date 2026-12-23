@@ -115,14 +115,16 @@ void AZztPawn::Tick(float DeltaSeconds)
 	const FVector Eye = AZztView3D::ToUnreal(Pose.Eye);
 	const FVector Look = AZztView3D::ToUnreal(Pose.Look);
 	Camera->SetWorldLocationAndRotation(Eye, (Look - Eye).Rotation());
+	Camera->SetProjectionMode(ECameraProjectionMode::Perspective);
 	if (Pose.bOrthographic)
 	{
-		Camera->SetProjectionMode(ECameraProjectionMode::Orthographic);
-		Camera->SetOrthoWidth(Pose.OrthoWidth * AZztView3D::UnitCm);
+		// As good as flat: the horizontal angle that frames OrthoWidth from
+		// the camera's distance to what it looks at.
+		const float Distance = FVector::Dist(Pose.Eye, Pose.Look);
+		Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f * FMath::Atan(Pose.OrthoWidth * 0.5f / FMath::Max(Distance, 1.f))));
 	}
 	else
 	{
-		Camera->SetProjectionMode(ECameraProjectionMode::Perspective);
 		// three.js measures the vertical angle; Unreal's camera the horizontal.
 		FVector2D ViewSize(16.f, 9.f);
 		if (GEngine && GEngine->GameViewport)

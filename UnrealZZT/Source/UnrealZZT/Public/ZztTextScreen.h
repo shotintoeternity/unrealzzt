@@ -1,0 +1,48 @@
+// The 80x25 text screen the client paints over (or instead of) the 3D board:
+// the classic board, the ZZT sidebar and the text window. Ported from zztmmo's
+// browser client, coordinate for coordinate: web/src/sidebar.ts (GameDrawSidebar
+// and GameUpdateSidebar), the 3D view's own sidebar rows (main.ts
+// drawView3DRows) and web/src/textwindow.ts (TextWindowDrawOpen / Draw /
+// DrawLine). ZztHud draws it with the same 8x14 EGA atlas as the board.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ZztProtocol.h"
+
+struct FZztScreenCell
+{
+	uint8 Ch = 0;
+	uint8 Color = 0;
+	bool bSet = false; // false: transparent, the 3D world shows through
+};
+
+class UNREALZZT_API FZztTextScreen
+{
+public:
+	static constexpr int32 Cols = 80;
+	static constexpr int32 Rows = 25;
+	static constexpr int32 BoardCols = 60;
+
+	void Clear();
+	const FZztScreenCell& At(int32 X, int32 Y) const { return Cells[Y * Cols + X]; }
+	void Set(int32 X, int32 Y, uint8 Ch, uint8 Color);
+
+	// VideoWriteText: each code unit of Text is a CP437 byte (zztmmo sends
+	// byte N as code point N), laid out left to right under one attribute.
+	void Write(int32 X, int32 Y, uint8 Color, const FString& Text);
+
+	// sidebar.ts
+	void SidebarClearLine(int32 Y);
+	void DrawSidebar();
+	void UpdateSidebar(const FZztHud& Hud);
+
+	// main.ts drawView3DRows: the 3 key's row, and in the world the camera
+	// keys and the north needle.
+	void DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing);
+
+	// textwindow.ts renderTextWindow: frame and lines. LinePos is 1-based.
+	void DrawTextWindow(const FString& Title, const TArray<FString>& Lines, int32 LinePos);
+
+private:
+	FZztScreenCell Cells[Cols * Rows];
+};

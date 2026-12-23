@@ -108,6 +108,24 @@ struct FZztWorldEvent
 	int32 Y = 0;
 };
 
+// The sidebar's numbers (HUDSnapshot): the player's own state, which the
+// client draws in the sidebar itself because the server's sidebar belongs to
+// nobody in a shared room.
+struct FZztHud
+{
+	int32 Health = 0;
+	int32 Ammo = 0;
+	int32 Gems = 0;
+	int32 Torches = 0;
+	int32 TorchTicks = 0;
+	int32 EnergizerTicks = 0;
+	int32 Score = 0;
+	bool Keys[7] = {};
+	int32 BoardTimeSec = 0;
+	int32 TimeLimitSec = 0;
+	bool bSoundEnabled = true;
+};
+
 // A UI event (ProtocolEvent): scroll, sound, walkClick, transfer and others.
 // Only the fields this client reads are kept.
 struct FZztProtocolEvent
@@ -156,6 +174,9 @@ struct FZztFrame
 
 	TArray<FZztWorldEvent> World;
 	TArray<FZztProtocolEvent> Events;
+
+	bool bHasHud = false;
+	FZztHud Hud;
 };
 
 namespace ZztProtocol
