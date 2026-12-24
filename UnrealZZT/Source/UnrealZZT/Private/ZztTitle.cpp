@@ -386,6 +386,33 @@ void UZztTitle::FetchLines(const FString& Path, TFunction<void(bool, const FStri
 	Request->ProcessRequest();
 }
 
+void UZztTitle::Request(const FString& Verb, const FString& Path, const FString& JsonBody, TFunction<void(int32, const FString&)> OnDone)
+{
+	TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Http = FHttpModule::Get().CreateRequest();
+	Http->SetURL(HttpBase + Path);
+	Http->SetVerb(Verb);
+	if (!JsonBody.IsEmpty())
+	{
+		Http->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+		Http->SetContentAsString(JsonBody);
+	}
+	TWeakObjectPtr<UZztTitle> WeakThis(this);
+	Http->OnProcessRequestComplete().BindLambda([WeakThis, OnDone](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk)
+	{
+		if (!WeakThis.IsValid())
+		{
+			return;
+		}
+		if (!bOk || !Response.IsValid())
+		{
+			OnDone(0, FString());
+			return;
+		}
+		OnDone(Response->GetResponseCode(), Response->GetContentAsString());
+	});
+	Http->ProcessRequest();
+}
+
 void UZztTitle::BeginDestroy()
 {
 	Stop();

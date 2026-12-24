@@ -15,6 +15,9 @@
 #include "ZztTitle.h"
 #include "ZztWorldSearch.h"
 #include "ZztColorPicker.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonReader.h"
 #include "Misc/ConfigCacheIni.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -887,7 +890,7 @@ void AZztGameMode::ShowWorlds()
 		}
 		if (!bOk)
 		{
-			Scrolls.OfferWindow(TEXT("ZZT Worlds"), {FString(), TEXT("  The server did not answer."), FString()}, true);
+			Scrolls.OfferWindow(TEXT("ZZT Worlds"), {FString(), TEXT("  Not available: the server did not answer."), FString()}, true);
 			return;
 		}
 		if (Worlds.Num() == 0)
@@ -948,7 +951,7 @@ void AZztGameMode::OpenFetchedWindow(const FString& Path, const FString& Fallbac
 		if (!bOk)
 		{
 			// openUnavailable.
-			Scrolls.OfferWindow(FallbackTitle, {FString(), TEXT("  Not available on this server."), FString()}, true);
+			Scrolls.OfferWindow(FallbackTitle, {FString(), TEXT("  Not available: the server did not answer."), FString()}, true);
 			return;
 		}
 		Scrolls.OfferWindow(WindowTitle.IsEmpty() ? FallbackTitle : WindowTitle, Lines, true);
@@ -965,6 +968,75 @@ void AZztGameMode::FrameTick()
 	{
 		LeaveToTitle();
 	}
+}
+
+void AZztGameMode::ShowSavedGames()
+{
+	const FString World = Title->GetWorldName();
+	Title->Request(TEXT("GET"), TEXT("/api/saves?world=") + FGenericPlatformHttp::UrlEncode(World), FString(), [this](int32 Status, const FString& Body)
+	{
+		if (!bOnTitle)
+		{
+			return;
+		}
+		TSharedPtr<FJsonObject> Root;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Body);
+		if (Status == 0 || !FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+		{
+			Scrolls.OfferWindow(TEXT("Saved Games"), {FString(), TEXT("  Not available: the server did not answer."), FString()}, true);
+			return;
+		}
+		TArray<FString> Saves;
+		const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+		if (Root->TryGetArrayField(TEXT("saves"), Values))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Values)
+			{
+				Saves.Add(Value->AsString());
+			}
+		}
+		if (Saves.Num() == 0)
+		{
+			Scrolls.OfferWindow(TEXT("Saved Games"), {FString(), TEXT("  There are no saved games."), FString()}, true);
+			return;
+		}
+		Scrolls.OfferSelectList(TEXT("Saved Games"), Saves, [this](const FString& Name) { RestoreSavedGame(Name); });
+	});
+}
+
+void AZztGameMode::RestoreSavedGame(const FString& Name)
+{
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("world"), Title->GetWorldName());
+	Obj->SetStringField(TEXT("name"), Name);
+	FString Json;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Json);
+	FJsonSerializer::Serialize(Obj, Writer);
+	Title->Request(TEXT("POST"), TEXT("/api/restore"), Json, [this, Name](int32 Status, const FString& Body)
+	{
+		if (!bOnTitle)
+		{
+			return;
+		}
+		if (Status == 0)
+		{
+			Scrolls.OfferWindow(TEXT("Restore game"), {FString(), TEXT("  Not restored: the server did not answer."), FString()}, true);
+			return;
+		}
+		if (Status < 200 || Status >= 300)
+		{
+			FString Reason = Body.TrimStartAndEnd();
+			if (Reason.IsEmpty())
+			{
+				Reason = FString::Printf(TEXT("error %d"), Status);
+			}
+			Scrolls.OfferWindow(TEXT("Restore game"), {FString(), TEXT("  Not restored: ") + Reason, FString()}, true);
+			return;
+		}
+		// The world changed under the title screen: repaint board 0.
+		ShowTitle(Title->GetWorldName());
+		Scrolls.OfferWindow(TEXT("Restore game"), {FString(), FString::Printf(TEXT("  Restored %s.SAV. Press P to play."), *Name), FString()}, true);
+	});
 }
 
 bool AZztGameMode::TitleKey(const FKey& Key)
@@ -1012,7 +1084,11 @@ bool AZztGameMode::TitleKey(const FKey& Key)
 		Prompt = EZztPrompt::ColorPicker;
 		ColorOpenedAt = GetWorld()->GetRealTimeSeconds();
 	}
-	else if (Key == EKeys::R || Key == EKeys::D || Key == EKeys::E || Key == EKeys::G)
+	else if (Key == EKeys::R)
+	{
+		ShowSavedGames();
+	}
+	else if (Key == EKeys::D || Key == EKeys::E || Key == EKeys::G)
 	{
 		// Restore, dream, the editor, colour and sign-in are the browser's for now.
 		Scrolls.OfferWindow(TEXT("ZZTMMO"), {FString(), TEXT("  That one is in the browser version"), TEXT("  for now."), FString()}, true);

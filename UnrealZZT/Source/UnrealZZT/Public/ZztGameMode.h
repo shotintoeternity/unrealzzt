@@ -140,6 +140,9 @@ private:
 	void OpenHighScoreName();
 	double HighScoreGiveUpAt = 0.0;
 	void OpenFetchedWindow(const FString& Path, const FString& FallbackTitle);
+	// GameWorldLoad(".SAV"): the Saved Games window, then the restore.
+	void ShowSavedGames();
+	void RestoreSavedGame(const FString& Name);
 
 	UPROPERTY()
 	TObjectPtr<class UZztSoundWave> SpeakerWave;

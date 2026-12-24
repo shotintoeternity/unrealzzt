@@ -56,6 +56,10 @@ public:
 	int32 Occupancy = 0;
 	int32 EditorOccupancy = 0;
 
+	// A plain request: OnDone gets the status (0 when the server did not
+	// answer) and the body.
+	void Request(const FString& Verb, const FString& Path, const FString& JsonBody, TFunction<void(int32 Status, const FString& Body)> OnDone);
+
 	static TArray<FZztWorldEntry> ParseWorlds(const FString& Json);
 	// Splits complete "data: ..." events off Buffer, leaving any partial one.
 	static TArray<FString> TakeEvents(FString& Buffer);
