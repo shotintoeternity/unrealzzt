@@ -34,6 +34,25 @@ namespace
 		return FVector(C.R, C.G, C.B);
 	}
 
+	// The EGA colour nearest a display colour (0..1 sRGB), for a roster
+	// colour on a prop whose finishes come in the sixteen.
+	uint8 NearestEga(const FVector& Display)
+	{
+		uint8 Best = 0;
+		double BestDistance = TNumericLimits<double>::Max();
+		for (uint8 I = 0; I < 16; ++I)
+		{
+			const FVector E(((RealEga[I] >> 16) & 0xFF) / 255.0, ((RealEga[I] >> 8) & 0xFF) / 255.0, (RealEga[I] & 0xFF) / 255.0);
+			const double Distance = FVector::DistSquared(E, Display);
+			if (Distance < BestDistance)
+			{
+				BestDistance = Distance;
+				Best = I;
+			}
+		}
+		return Best;
+	}
+
 	const TCHAR* Starter = TEXT("/Game/StarterContent");
 
 	struct FSurfaceSpec
@@ -406,6 +425,23 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		const uint8 C = S.Fg;
 		switch (Cell.Element)
 		{
+		case Zzt::Player:
+		{
+			// A game piece in the player's colour (the roster's, or the
+			// smiley's background), hidden from its own first-person eyes.
+			if (X == HiddenX && Y == HiddenY)
+			{
+				return true;
+			}
+			uint8 Piece = S.Bg;
+			if (const FVector* Chosen = Tints.Find(Y * Zzt::BoardWidth + X))
+			{
+				Piece = NearestEga(*Chosen);
+			}
+			Prop(ERealMesh::Cone, ERealFinish::Gloss, Piece, Middle, FVector(48.f, 48.f, 62.f));
+			Prop(ERealMesh::Sphere, ERealFinish::Gloss, Piece, Middle + FVector(0.f, 0.f, 56.f), FVector(32.f, 32.f, 32.f));
+			return true;
+		}
 		case Zzt::Gem:
 			// A crystal: two pyramids base to base.
 			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 32.f), FVector(42.f, 42.f, 32.f), FRotator(0.f, Turn, 0.f));
