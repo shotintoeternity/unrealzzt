@@ -133,7 +133,7 @@ void AZztView3D::FQuads::Quad(const FVector (&Points)[4], uint8 Glyph, const FVe
 	const FVector P0 = AZztView3D::ToUnreal(Points[0]);
 	const FVector Tangent = (AZztView3D::ToUnreal(Points[1]) - P0).GetSafeNormal();
 	const FVector Bitangent = (AZztView3D::ToUnreal(Points[3]) - P0).GetSafeNormal();
-	const FVector Normal = FVector::CrossProduct(Bitangent, Tangent).GetSafeNormal();
+	const FVector Normal = (FVector::CrossProduct(Bitangent, Tangent).GetSafeNormal() + NormalBias).GetSafeNormal();
 	for (int32 I = 0; I < 4; ++I)
 	{
 		Positions.Add(AZztView3D::ToUnreal(Points[I]));
@@ -537,6 +537,7 @@ void AZztView3D::BuildCards()
 	const FVector Up = GetActorTransform().InverseTransformVectorNoScale(FRotationMatrix(CameraRotation).GetUnitAxis(EAxis::Z));
 	CardQuads.Reset();
 	CardQuads.bLit = bPhotoreal;
+	CardQuads.NormalBias = FVector(0.f, 0.f, 1.5f);
 	const FVector2D Corners[4] = {FVector2D(-0.5f, SpriteHeight), FVector2D(0.5f, SpriteHeight), FVector2D(0.5f, 0.f), FVector2D(-0.5f, 0.f)};
 	for (const FCard& Card : Cards)
 	{

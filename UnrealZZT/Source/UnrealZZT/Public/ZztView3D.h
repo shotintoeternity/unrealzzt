@@ -89,6 +89,11 @@ private:
 		// How strongly the next faces glow in the lit look (vertex color R):
 		// energizers, passages and torches give off light.
 		float Glow = 0.f;
+		// Added to each face's normal before it is normalized (Unreal space):
+		// a billboard leans its normal toward the sky so a sprite reads the
+		// same from every side instead of falling into shade with the sun
+		// behind it.
+		FVector NormalBias = FVector::ZeroVector;
 
 		void Reset();
 		// Four corners in top-left, top-right, bottom-right, bottom-left order
