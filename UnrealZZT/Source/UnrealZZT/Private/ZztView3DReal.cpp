@@ -324,6 +324,54 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		LightSpots.Add({At, FLinearColor(Color.X, Color.Y, Color.Z), Candelas, Radius, bShadows});
 	};
 
+	// The machines, known by their element: a blink wall's ray is drawn
+	// with the line characters, but it is light, not a fence.
+	switch (Cell.Element)
+	{
+	case Zzt::BlinkRayEW:
+	case Zzt::BlinkRayNS:
+	{
+		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		FRealQuads& Q = RealQuads[static_cast<int32>(ERealSurface::Glow)];
+		const bool bEW = Cell.Element == Zzt::BlinkRayEW;
+		const float CX = X + 0.5f;
+		const float CZ = (Y + 0.5f) * TileDepth;
+		const float X0 = bEW ? X : CX - 0.06f;
+		const float X1 = bEW ? X + 1.f : CX + 0.06f;
+		const float Z0 = bEW ? CZ - 0.06f : Y * TileDepth;
+		const float Z1 = bEW ? CZ + 0.06f : (Y + 1) * TileDepth;
+		const float B0 = 0.75f;
+		const float B1 = 0.87f;
+		Q.Quad({FVector(X0, B1, Z0), FVector(X1, B1, Z0), FVector(X1, B1, Z1), FVector(X0, B1, Z1)}, Fg);
+		Q.Quad({FVector(X0, B1, Z1), FVector(X1, B1, Z1), FVector(X1, B0, Z1), FVector(X0, B0, Z1)}, Fg);
+		Q.Quad({FVector(X1, B1, Z0), FVector(X0, B1, Z0), FVector(X0, B0, Z0), FVector(X1, B0, Z0)}, Fg);
+		Q.Quad({FVector(X1, B1, Z1), FVector(X1, B1, Z0), FVector(X1, B0, Z0), FVector(X1, B0, Z1)}, Fg);
+		Q.Quad({FVector(X0, B1, Z0), FVector(X0, B1, Z1), FVector(X0, B0, Z1), FVector(X0, B0, Z0)}, Fg);
+		return true;
+	}
+	case Zzt::BlinkWall:
+		RealBox(ERealSurface::Metal, X, Y, ZztClassify::WallHeight, Fg, Open);
+		return true;
+	case Zzt::Transporter:
+		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		Prop(ERealMesh::Cylinder, ERealFinish::Orb, S.Fg, Middle, FVector(80.f, 80.f, 6.f));
+		Light(Middle + FVector(0.f, 0.f, 40.f), Fg, 3.f, 250.f);
+		return true;
+	case Zzt::Duplicator:
+		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		Prop(ERealMesh::Torus, ERealFinish::Iron, S.Fg, Middle, FVector(80.f, 80.f, 18.f), FRotator(90.f, Turn, 0.f));
+		Prop(ERealMesh::Sphere, ERealFinish::Orb, S.Fg, Middle + FVector(0.f, 0.f, 30.f), FVector(16.f, 16.f, 16.f));
+		return true;
+	case Zzt::ConveyorCW:
+	case Zzt::ConveyorCCW:
+		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		Prop(ERealMesh::Cylinder, ERealFinish::Iron, S.Fg, Middle, FVector(88.f, 88.f, 10.f));
+		Prop(ERealMesh::Wedge, ERealFinish::Brass, S.Fg, Middle + FVector(0.f, 0.f, 10.f), FVector(60.f, 20.f, 10.f), FRotator(0.f, Turn, 0.f));
+		return true;
+	default:
+		break;
+	}
+
 	switch (S.Kind)
 	{
 	case EZztCellKind::Empty:
