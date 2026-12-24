@@ -76,7 +76,9 @@ public:
 	// arrive as a grey light shade, which a wall can be drawn with too, so a
 	// board counts as dark only when most of it is hidden (a torch shows
 	// about fifty squares of the 1500).
-	bool IsDark() const { return FogCells >= 200; }
+	// The server says so in each snapshot; a server that does not send the
+	// flag leaves the count of hidden squares to decide.
+	bool IsDark() const { return bBoardDark || FogCells >= 200; }
 
 	const FZztBoardModel& GetModel() const { return Model; }
 
@@ -273,5 +275,6 @@ private:
 	int32 HiddenY = -1;
 	bool bDirty = true;
 	int32 FogCells = 0;
+	bool bBoardDark = false;
 	bool bFlatText = false;
 };

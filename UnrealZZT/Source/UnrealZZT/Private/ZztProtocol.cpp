@@ -185,6 +185,7 @@ namespace
 		ParseCells(Arr(Obj, TEXT("screen")), Out.Cells);
 		ParseStats(Arr(Obj, TEXT("stats")), Out.Stats);
 		Out.bStatsFull = true;
+		Obj->TryGetBoolField(TEXT("dark"), Out.bDark);
 		ParseEvents(Obj, Out);
 		ParseHud(Obj, Out);
 	}

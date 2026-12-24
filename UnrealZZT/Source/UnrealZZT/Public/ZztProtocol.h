@@ -170,6 +170,9 @@ struct FZztFrame
 	// A "boardChange" message: the player went to another board, which the
 	// text screen covers with ZZT's purple fill-and-reveal.
 	bool bBoardChange = false;
+	// The board's own darkness, which a snapshot carries for a client that
+	// asked for the semantic fields. Diffs leave it as it was.
+	bool bDark = false;
 	int32 BoardId = 0;
 	int32 Tick = 0;
 

@@ -274,6 +274,10 @@ bool AZztView3D::SetPhotoreal(bool bOn)
 void AZztView3D::ApplyFrame(const FZztFrame& Frame)
 {
 	const FZztBoardChanges Changes = Model.Apply(Frame);
+	if (Frame.bSnapshot)
+	{
+		bBoardDark = Frame.bDark;
+	}
 	if (Changes.bCellsChanged || Changes.bBoardChanged)
 	{
 		bDirty = true;
