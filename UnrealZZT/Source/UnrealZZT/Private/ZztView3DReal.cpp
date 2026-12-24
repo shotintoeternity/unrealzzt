@@ -95,6 +95,7 @@ namespace
 		{nullptr, nullptr, 1.f, 1.f, 0.2f, 0.f, 0.5f, 6.f}, // Orb: energizers, sparks, flames
 		{TEXT("T_ground_Moss_D"), TEXT("T_Ground_Moss_N"), 2.f, 0.9f, 0.85f, 0.f, 0.3f, 0.f}, // Hide: creatures, in their colour
 		{nullptr, nullptr, 1.f, 1.f, 0.08f, 0.f, 0.8f, 0.15f}, // Gloss: slime
+		{TEXT("T_Wood_Pine_D"), TEXT("T_Wood_Pine_N"), 1.f, 0.75f, 0.45f, 0.f, 0.5f, 0.f}, // Paint: doors, in their colour
 	};
 
 	const TCHAR* MeshPaths[] = {
@@ -108,6 +109,7 @@ namespace
 		TEXT("/Shapes/Shape_Cone.Shape_Cone"),
 		TEXT("/Shapes/Shape_WideCapsule.Shape_WideCapsule"),
 		TEXT("/Shapes/Shape_Wedge_A.Shape_Wedge_A"),
+		TEXT("/Props/SM_Door.SM_Door"),
 	};
 
 	UTexture2D* StarterTexture(const TCHAR* Name)
@@ -432,17 +434,33 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		Prop(ERealMesh::Bush, ERealFinish::Own, 0, Middle, FVector(110.f, 160.f, 95.f), FRotator(0.f, Turn, 0.f));
 		return true;
 	case EZztCellKind::Gate:
+	{
+		// A doorway, turned across the way through it: where the squares to
+		// the north or south are open, the way runs north-south.
+		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		const bool bNorthSouth = Open[0] || Open[1];
+		const FRotator Across(0.f, bNorthSouth ? 0.f : 90.f, 0.f);
+		// A frame of two posts and a lintel, in iron, across the doorway.
+		const FVector Along = Across.RotateVector(FVector(1.f, 0.f, 0.f));
+		for (const float Sign : {-1.f, 1.f})
+		{
+			Prop(ERealMesh::Cube, ERealFinish::Iron, 8, Middle + Along * (46.f * Sign), FVector(12.f, 24.f, 175.f), Across);
+		}
+		Prop(ERealMesh::Cube, ERealFinish::Iron, 8, Middle + FVector(0.f, 0.f, 163.f), FVector(104.f, 24.f, 12.f), Across);
 		if (Cell.Element == Zzt::Passage)
 		{
-			// A passage glows in its colour and lights the squares round it.
-			RealBox(ERealSurface::Glow, X, Y, S.Height, Bg, Open);
+			// A passage: a glowing portal in its colour, lighting the squares
+			// round it.
+			Prop(ERealMesh::Cube, ERealFinish::Orb, S.Bg, Middle, FVector(80.f, 6.f, 163.f), Across);
 			Light(Middle + FVector(0.f, 0.f, 120.f), Bg, 6.f, 450.f);
 		}
 		else
 		{
-			RealBox(ERealSurface::Wood, X, Y, S.Height, Bg, Open);
+			// A door in its colour, shut in its frame.
+			Prop(ERealMesh::Door, ERealFinish::Paint, S.Bg, Middle, FVector(80.f, 8.f, 163.f), Across);
 		}
 		return true;
+	}
 	case EZztCellKind::Low:
 		if (Cell.Element == Zzt::Boulder)
 		{
@@ -719,7 +737,13 @@ void AZztView3D::UploadReal()
 		// the base, whichever way it is turned.
 		const FBox Bounds = StaticMesh->GetBoundingBox();
 		const FVector Extent = Bounds.GetSize();
-		FVector Scale(P.Size.X / FMath::Max(Extent.X, 1.0), P.Size.Y / FMath::Max(Extent.Y, 1.0), P.Size.Z / FMath::Max(Extent.Z, 1.0));
+		FVector Size = P.Size;
+		if (P.Mesh == ERealMesh::Door && Extent.X < Extent.Y)
+		{
+			// The door is modelled across Y: its width goes there.
+			Size = FVector(Size.Y, Size.X, Size.Z);
+		}
+		FVector Scale(Size.X / FMath::Max(Extent.X, 1.0), Size.Y / FMath::Max(Extent.Y, 1.0), Size.Z / FMath::Max(Extent.Z, 1.0));
 		if (P.Model)
 		{
 			Scale = FVector(Scale.GetMin());
