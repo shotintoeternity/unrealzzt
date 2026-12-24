@@ -5,8 +5,8 @@ Run inside the editor, headless, with the folder of models to import:
     UnrealEditor-Cmd UnrealZZT.uproject -run=pythonscript \
         -script="tools/import_creatures.py /path/to/models" -unattended -nullrhi
 
-Each model file is named for the creature it plays, as the game looks it up
-(ZztView3DReal.cpp CreatureNames): Lion.fbx, Tiger.fbx, Bear.fbx,
+Each model file (FBX, glTF or GLB) is named for the creature it plays, as the game looks it up
+(ZztView3DReal.cpp CreatureNames): Lion.glb, Tiger.glb, Bear.glb,
 Ruffian.fbx, CentipedeHead.fbx, CentipedeSegment.fbx, Shark.fbx, Slime.fbx,
 SpinningGun.fbx, Pusher.fbx. Each becomes one static mesh, its parts
 combined, at /Game/Creatures/<Name>; a creature with no model keeps the
@@ -29,10 +29,21 @@ folder = args[0]
 tasks = []
 for entry in sorted(os.listdir(folder)):
     name, ext = os.path.splitext(entry)
-    if ext.lower() != ".fbx":
+    if ext.lower() not in (".fbx", ".glb", ".gltf"):
         continue
     if name not in NAMES:
         unreal.log_warning("ZZT: %s is not a creature the game looks for; skipped" % entry)
+        continue
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", os.path.join(folder, entry))
+    task.set_editor_property("destination_path", DEST)
+    task.set_editor_property("destination_name", name)
+    task.set_editor_property("automated", True)
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("save", True)
+    if ext.lower() != ".fbx":
+        # glTF goes through the engine's own importer, with its defaults.
+        tasks.append(task)
         continue
     options = unreal.FbxImportUI()
     options.set_editor_property("import_mesh", True)
@@ -43,13 +54,6 @@ for entry in sorted(os.listdir(folder)):
     options.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_STATIC_MESH)
     static = options.get_editor_property("static_mesh_import_data")
     static.set_editor_property("combine_meshes", True)
-    task = unreal.AssetImportTask()
-    task.set_editor_property("filename", os.path.join(folder, entry))
-    task.set_editor_property("destination_path", DEST)
-    task.set_editor_property("destination_name", name)
-    task.set_editor_property("automated", True)
-    task.set_editor_property("replace_existing", True)
-    task.set_editor_property("save", True)
     task.set_editor_property("options", options)
     tasks.append(task)
 
