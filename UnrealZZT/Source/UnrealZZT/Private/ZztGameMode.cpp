@@ -166,11 +166,13 @@ void AZztGameMode::ApplyPhotoreal(bool bOn)
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (bOn && !Sun)
 	{
-		// A late-afternoon sun from the south-east, so walls throw their
-		// shadows to the north-west across the board. One lux of sun is one
+		// A late-afternoon sun from the south-west, so walls throw their
+		// shadows to the north-east: across the screen in the isometric view
+		// (which looks from the south-east) rather than hidden behind the
+		// walls, and the east faces fall into shade. One lux of sun is one
 		// unit of brightness at the fixed exposure, so about three lights a
 		// white face to white.
-		Sun = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector(3000.f, 2200.f, 3000.f), FRotator(-48.f, -135.f, 0.f), Params);
+		Sun = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector(3000.f, 2200.f, 3000.f), FRotator(-40.f, -45.f, 0.f), Params);
 		if (UDirectionalLightComponent* L = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 		{
 			L->SetMobility(EComponentMobility::Movable);
