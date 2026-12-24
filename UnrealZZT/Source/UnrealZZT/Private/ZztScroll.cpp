@@ -74,6 +74,23 @@ void FZztScrollQueue::OfferWindow(const FString& Title, const TArray<FString>& L
 	Window.bViewingFile = bViewingFile;
 }
 
+void FZztScrollQueue::UpdateWindow(const FString& Title, const TArray<FString>& Lines)
+{
+	if (Queue.Num() > 0 && Queue[0].Title == Title && !Queue[0].OnSelect && Lines.Num() > 0)
+	{
+		FZztScroll& Window = Queue[0];
+		Window.RawLines = Lines;
+		Window.Lines.Reset();
+		for (const FString& Raw : Lines)
+		{
+			Window.Lines.Add(FZztScrollLine::Parse(Raw));
+		}
+		Window.Cursor = Lines.Num() - 1;
+		return;
+	}
+	OfferWindow(Title, Lines, true);
+}
+
 void FZztScrollQueue::OfferSelectList(const FString& Title, const TArray<FString>& Entries, TFunction<void(const FString&)> OnPick,
 	const TArray<FString>& Header)
 {

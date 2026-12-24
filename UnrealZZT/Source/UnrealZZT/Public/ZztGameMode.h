@@ -22,6 +22,7 @@ enum class EZztPrompt : uint8
 	PopupEntry,  // PopupPromptString: a question over a red box ("PM bob:")
 	WorldSearch, // the title's "Choose a World" window, with its search row
 	ColorPicker, // the title's "Your Player Color" window
+	Dream,       // the title's "Dream a world" premise
 };
 class UZztConnection;
 
@@ -52,6 +53,7 @@ public:
 	void WorldSearchChar(TCHAR Ch);
 	const struct FZztColorPicker& GetColorPicker() const { return *ColorPicker; }
 	void ColorPickerChar(TCHAR Ch);
+	void DreamChar(TCHAR Ch);
 	// The stored player colour, "#rrggbb" or empty.
 	const FString& GetPlayerColor() const { return PlayerColor; }
 	// Once a frame, from the HUD: the title's stream and the timers.
@@ -129,6 +131,15 @@ private:
 	TSharedPtr<struct FZztColorPicker> ColorPicker;
 	// The C that opened the picker also arrives as a typed character.
 	double ColorOpenedAt = -1.0;
+	double DreamOpenedAt = -1.0;
+	// The generation job being polled, every half second while it runs.
+	FString DreamJob;
+	double NextDreamPoll = 0.0;
+	bool bDreamPollInFlight = false;
+	void StartDream(const FString& Premise);
+	void RetryDream(const FString& JobId);
+	void PollDream();
+	void DreamFailed(const FString& Message, const FString& JobId, bool bRetryable, const FString& FailedBoard);
 	// Kept in GameUserSettings.ini, this machine's equivalent of the
 	// browser's localStorage for a guest.
 	FString PlayerColor;

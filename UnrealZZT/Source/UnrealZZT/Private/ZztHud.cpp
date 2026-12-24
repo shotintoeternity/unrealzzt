@@ -189,6 +189,25 @@ void AZztHud::DrawWindows(const AZztGameMode* Mode, bool bBlinkOn)
 	case EZztPrompt::YesNo:
 		Screen.DrawYesNo(Mode->GetPromptMessage(), bBlinkOn);
 		break;
+	case EZztPrompt::Dream:
+	{
+		// renderMultiLineEntry: the premise wrapped, the cursor on its last line.
+		TArray<FString> Input = Mode->GetPromptBuffer().IsEmpty() ? TArray<FString>{FString()} : FZztTextScreen::Wrap(Mode->GetPromptBuffer());
+		if (Input.Num() == 0)
+		{
+			Input.Add(FString());
+		}
+		TArray<FString> Lines = {TEXT("$Describe the world you want"), TEXT("Enter: dream  Esc: cancel"), FString()};
+		for (int32 I = 0; I < Input.Num() - 1; ++I)
+		{
+			Lines.Add(Input[I]);
+		}
+		FString Last = Input.Last();
+		Last.AppendChar(static_cast<TCHAR>(0xDB));
+		Lines.Add(Last);
+		Screen.DrawTextWindow(TEXT("Dream a world"), Lines, Lines.Num(), false);
+		break;
+	}
 	case EZztPrompt::ColorPicker:
 		Screen.DrawColorPicker(Mode->GetColorPicker());
 		break;

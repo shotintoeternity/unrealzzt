@@ -15,6 +15,8 @@
 #include "ZztTitle.h"
 #include "ZztWorldSearch.h"
 #include "ZztColorPicker.h"
+#include "ZztDream.h"
+#include "Serialization/JsonWriter.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonReader.h"
@@ -630,6 +632,28 @@ bool AZztGameMode::PromptKey(const FKey& Key)
 		}
 		return true;
 	}
+	if (Prompt == EZztPrompt::Dream)
+	{
+		// modal.ts multiLineEntryKey; characters come from the viewport.
+		if (Key == EKeys::Enter)
+		{
+			const FString Premise = PromptBuffer.TrimStartAndEnd();
+			Prompt = EZztPrompt::None;
+			if (!Premise.IsEmpty())
+			{
+				StartDream(Premise);
+			}
+		}
+		else if (Key == EKeys::Escape)
+		{
+			Prompt = EZztPrompt::None;
+		}
+		else if ((Key == EKeys::BackSpace || Key == EKeys::Left) && PromptBuffer.Len() > 0)
+		{
+			PromptBuffer.LeftChopInline(1);
+		}
+		return true;
+	}
 	if (Prompt == EZztPrompt::ColorPicker)
 	{
 		// color_picker.ts colorPickerKey; hex digits come from the viewport.
@@ -919,6 +943,158 @@ void AZztGameMode::SavePlayerColor(const FString& Color)
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
+void AZztGameMode::DreamChar(TCHAR Ch)
+{
+	if (Prompt != EZztPrompt::Dream)
+	{
+		return;
+	}
+	if ((Ch == TEXT('d') || Ch == TEXT('D')) && GetWorld()->GetRealTimeSeconds() - DreamOpenedAt < 0.25)
+	{
+		DreamOpenedAt = -1.0;
+		return;
+	}
+	if (Ch >= TEXT(' ') && Ch < 0x80 && PromptBuffer.Len() < ZztDream::MaxPremise)
+	{
+		PromptBuffer.AppendChar(Ch);
+	}
+}
+
+namespace
+{
+	FString JsonText(const TSharedRef<FJsonObject>& Obj)
+	{
+		FString Json;
+		const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Json);
+		FJsonSerializer::Serialize(Obj, Writer);
+		return Json;
+	}
+}
+
+void AZztGameMode::StartDream(const FString& Premise)
+{
+	// startDreamGeneration: Enter is the whole submission; the job starts now.
+	Scrolls.UpdateWindow(TEXT("Dreaming a world"), ZztDream::GenerationLines({}));
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("prompt"), Premise);
+	Obj->SetBoolField(TEXT("async"), true);
+	Obj->SetBoolField(TEXT("ground"), false);
+	Title->Request(TEXT("POST"), TEXT("/api/generate"), JsonText(Obj), [this](int32 Status, const FString& Body)
+	{
+		if (Status < 200 || Status >= 300)
+		{
+			DreamFailed(TEXT("Error: ") + Body.TrimStartAndEnd(), FString(), false, FString());
+			return;
+		}
+		TSharedPtr<FJsonObject> Root;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Body);
+		FString Id;
+		if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid() || !Root->TryGetStringField(TEXT("id"), Id) || Id.IsEmpty())
+		{
+			DreamFailed(TEXT("Error: generation server returned no job id"), FString(), false, FString());
+			return;
+		}
+		DreamJob = Id;
+		NextDreamPoll = GetWorld()->GetRealTimeSeconds() + 0.5;
+	});
+}
+
+void AZztGameMode::RetryDream(const FString& JobId)
+{
+	// retryDreamBoard: the same job continues from its failed board.
+	Scrolls.UpdateWindow(TEXT("Dreaming a world"), ZztDream::GenerationLines({}));
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("retry"), JobId);
+	Obj->SetBoolField(TEXT("async"), true);
+	Title->Request(TEXT("POST"), TEXT("/api/generate"), JsonText(Obj), [this, JobId](int32 Status, const FString& Body)
+	{
+		if (Status < 200 || Status >= 300)
+		{
+			DreamFailed(TEXT("Error: ") + Body.TrimStartAndEnd(), FString(), false, FString());
+			return;
+		}
+		DreamJob = JobId;
+		NextDreamPoll = GetWorld()->GetRealTimeSeconds() + 0.5;
+	});
+}
+
+void AZztGameMode::PollDream()
+{
+	bDreamPollInFlight = true;
+	const FString Id = DreamJob;
+	Title->Request(TEXT("GET"), TEXT("/api/generate?id=") + FGenericPlatformHttp::UrlEncode(Id), FString(), [this, Id](int32 Status, const FString& Body)
+	{
+		bDreamPollInFlight = false;
+		if (DreamJob != Id)
+		{
+			return;
+		}
+		FZztGenerationJob Job;
+		if (Status < 200 || Status >= 300 || !ZztDream::ParseJob(Body, Job))
+		{
+			DreamJob.Reset();
+			DreamFailed(TEXT("Error: ") + Body.TrimStartAndEnd(), FString(), false, FString());
+			return;
+		}
+		Scrolls.UpdateWindow(TEXT("Dreaming a world"), ZztDream::GenerationLines(Job.Progress));
+		if (Job.Status == TEXT("complete") && !Job.World.IsEmpty())
+		{
+			DreamJob.Reset();
+			if (!bOnTitle)
+			{
+				return;
+			}
+			// enterWorld, then offerDreamRepaint for a dream that lost rooms.
+			ShowTitle(Job.World);
+			const FString Lost = ZztDream::SalvagedBoards(Job);
+			if (!Lost.IsEmpty())
+			{
+				const FString Repaint = TEXT("Repaint the lost rooms now");
+				Scrolls.OfferSelectList(TEXT("Some rooms would not form"), {Repaint, TEXT("Play the world as it is")},
+					[this, Id, Repaint](const FString& Choice)
+					{
+						if (Choice == Repaint)
+						{
+							RetryDream(Id);
+						}
+					},
+					{FString(), (TEXT("The dream lost: ") + Lost).Left(42), FString(), TEXT("The world is yours to play now. Its lost"),
+						TEXT("rooms are stubs until they are repainted."), FString()});
+			}
+			return;
+		}
+		if (Job.Status == TEXT("failed"))
+		{
+			DreamJob.Reset();
+			DreamFailed(Job.Error.IsEmpty() ? FString(TEXT("generation failed")) : Job.Error, Id, Job.bRetryable, Job.FailedBoard);
+			return;
+		}
+		NextDreamPoll = GetWorld()->GetRealTimeSeconds() + 0.5;
+	});
+}
+
+void AZztGameMode::DreamFailed(const FString& Message, const FString& JobId, bool bRetryable, const FString& FailedBoard)
+{
+	// handleDreamFailure: a job with resume state offers to repaint its board.
+	if (bRetryable && !JobId.IsEmpty())
+	{
+		const FString Board = FailedBoard.IsEmpty() ? FString(TEXT("the failed board")) : FailedBoard;
+		OpenYesNo(FString::Printf(TEXT("Dream failed. Repaint \"%s\"? "), *Board), [this, JobId, Message](bool bYes)
+		{
+			if (bYes)
+			{
+				RetryDream(JobId);
+			}
+			else
+			{
+				Scrolls.OfferWindow(TEXT("Dream failed"), {FString(), Message, FString(), TEXT("Try a shorter premise later.")}, true);
+			}
+		});
+		return;
+	}
+	Scrolls.OfferWindow(TEXT("Dream failed"), {FString(), Message, FString(), TEXT("Try a shorter premise later.")}, true);
+}
+
 void AZztGameMode::ColorPickerChar(TCHAR Ch)
 {
 	if (Prompt == EZztPrompt::ColorPicker && ColorPicker.IsValid())
@@ -963,6 +1139,10 @@ void AZztGameMode::FrameTick()
 	if (bOnTitle)
 	{
 		Title->Pump();
+	}
+	if (!DreamJob.IsEmpty() && !bDreamPollInFlight && GetWorld()->GetRealTimeSeconds() >= NextDreamPoll)
+	{
+		PollDream();
 	}
 	if (HighScoreGiveUpAt > 0.0 && GetWorld()->GetRealTimeSeconds() >= HighScoreGiveUpAt)
 	{
@@ -1088,7 +1268,13 @@ bool AZztGameMode::TitleKey(const FKey& Key)
 	{
 		ShowSavedGames();
 	}
-	else if (Key == EKeys::D || Key == EKeys::E || Key == EKeys::G)
+	else if (Key == EKeys::D)
+	{
+		PromptBuffer.Reset();
+		Prompt = EZztPrompt::Dream;
+		DreamOpenedAt = GetWorld()->GetRealTimeSeconds();
+	}
+	else if (Key == EKeys::E || Key == EKeys::G)
 	{
 		// Restore, dream, the editor, colour and sign-in are the browser's for now.
 		Scrolls.OfferWindow(TEXT("ZZTMMO"), {FString(), TEXT("  That one is in the browser version"), TEXT("  for now."), FString()}, true);

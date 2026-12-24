@@ -14,6 +14,11 @@ bool UZztGameViewportClient::InputChar(FViewport* InViewport, int32 ControllerId
 			Mode->ChatChar(Character);
 			return true;
 		}
+		if (Mode->GetPrompt() == EZztPrompt::Dream)
+		{
+			Mode->DreamChar(Character);
+			return true;
+		}
 		if (Mode->GetPrompt() == EZztPrompt::ColorPicker)
 		{
 			Mode->ColorPickerChar(Character);
