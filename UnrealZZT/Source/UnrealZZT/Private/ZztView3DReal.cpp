@@ -572,6 +572,15 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 				Prop(ERealMesh::Cylinder, ERealFinish::Hide, C, Middle + Facing.RotateVector(FVector(Leg.X, Leg.Y, 0.f) * K), FVector(9.f, 9.f, 22.f) * K);
 			}
 			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Ahead(40.f * K, 34.f * K), FVector(30.f, 30.f, 30.f) * K);
+			// A face: snout, eyes, ears; and a tail behind.
+			const FVector Side = Facing.RotateVector(FVector(0.f, 1.f, 0.f));
+			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Ahead(54.f * K, 38.f * K), FVector(14.f, 14.f, 12.f) * K);
+			for (const float Sign : {-1.f, 1.f})
+			{
+				Prop(ERealMesh::Sphere, ERealFinish::Iron, 0, Ahead(52.f * K, 52.f * K) + Side * (7.f * K * Sign), FVector(6.f, 6.f, 6.f) * K);
+				Prop(ERealMesh::Cone, ERealFinish::Hide, C, Ahead(38.f * K, 60.f * K) + Side * (10.f * K * Sign), FVector(10.f, 10.f, 12.f) * K);
+			}
+			Prop(ERealMesh::Cylinder, ERealFinish::Hide, C, Ahead(-38.f * K, 30.f * K), FVector(5.f, 5.f, 34.f) * K, FRotator(-50.f, Turn, 0.f));
 			if (Cell.Element == Zzt::Lion)
 			{
 				// A mane.
@@ -580,15 +589,30 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			return true;
 		}
 		case Zzt::Ruffian:
-			// A hooded figure.
+		{
+			// A hooded figure with arms, eyes glinting under the hood.
 			Prop(ERealMesh::Cone, ERealFinish::Hide, C, Middle, FVector(42.f, 42.f, 70.f), Facing);
 			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle + FVector(0.f, 0.f, 62.f), FVector(24.f, 24.f, 24.f));
+			const FVector Side = Facing.RotateVector(FVector(0.f, 1.f, 0.f));
+			for (const float Sign : {-1.f, 1.f})
+			{
+				Prop(ERealMesh::Capsule, ERealFinish::Hide, C, Middle + Side * (20.f * Sign) + FVector(0.f, 0.f, 22.f), FVector(10.f, 10.f, 34.f), FRotator(0.f, Turn, 15.f * Sign));
+				Prop(ERealMesh::Sphere, ERealFinish::Orb, 14, Ahead(10.f, 72.f) + Side * (5.f * Sign), FVector(4.f, 4.f, 4.f));
+			}
 			return true;
+		}
 		case Zzt::CentipedeHead:
+		{
 			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle, FVector(48.f, 48.f, 40.f));
+			const FVector Side = Facing.RotateVector(FVector(0.f, 1.f, 0.f));
+			for (const float Sign : {-1.f, 1.f})
+			{
+				Prop(ERealMesh::Sphere, ERealFinish::Iron, 0, Ahead(20.f, 26.f) + Side * (9.f * Sign), FVector(8.f, 8.f, 8.f));
+			}
 			Prop(ERealMesh::Cone, ERealFinish::Hide, 0, Ahead(18.f, 26.f), FVector(8.f, 8.f, 24.f), FRotator(0.f, Turn, 30.f));
 			Prop(ERealMesh::Cone, ERealFinish::Hide, 0, Ahead(18.f, 26.f), FVector(8.f, 8.f, 24.f), FRotator(0.f, Turn, -30.f));
 			return true;
+		}
 		case Zzt::CentipedeSegment:
 			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle, FVector(42.f, 42.f, 34.f));
 			return true;
