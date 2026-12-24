@@ -38,6 +38,9 @@ struct FZztScroll
 	TFunction<void(const FString&)> OnSelect;
 	// Enter on a non-link line does not dismiss a picker that needs an answer.
 	bool bRequireSelection = false;
+	// The arrows step from link to link, as the world picker's selection
+	// moves from entry to entry (modal.ts worldSearchKey).
+	bool bLinksOnly = false;
 };
 
 // The answer the server is owed for one scroll. An empty label is a plain

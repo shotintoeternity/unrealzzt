@@ -147,6 +147,27 @@ bool FZztScrollReplies::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZztScrollPickerSteps, "UnrealZZT.Scroll.PickerStepsByEntry", ZZT_TEST_FLAGS)
+bool FZztScrollPickerSteps::RunTest(const FString&)
+{
+	FZztScrollQueue Queue;
+	FString Picked;
+	Queue.OfferLines(TEXT("Choose a World"),
+		{TEXT("$Choose a world"), TEXT(""), TEXT("!TOWN;  TOWN"), TEXT("  by Tim"), TEXT("!CAVES;  CAVES"), TEXT("  by Tim"), TEXT("   (2 players currently online)")},
+		2, [&Picked](const FString& Label) { Picked = Label; });
+	Queue.MoveCursor(1);
+	TestEqual(TEXT("down lands on the next world"), Queue.Current()->Cursor, 4);
+	Queue.MoveCursor(1);
+	TestEqual(TEXT("no world below: stays"), Queue.Current()->Cursor, 4);
+	Queue.MoveCursor(-1);
+	TestEqual(TEXT("up lands on the first world"), Queue.Current()->Cursor, 2);
+	Queue.MoveCursor(1);
+	Queue.Choose();
+	TestEqual(TEXT("Enter picks it"), Picked, FString(TEXT("CAVES")));
+	TestFalse(TEXT("closed"), Queue.IsOpen());
+	return true;
+}
+
 #undef ZZT_TEST_FLAGS
 
 #endif

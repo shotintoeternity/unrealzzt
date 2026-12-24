@@ -113,6 +113,7 @@ void FZztScrollQueue::OfferLines(const FString& Title, const TArray<FString>& Li
 	Window.Cursor = FMath::Clamp(Cursor, 0, FMath::Max(0, Lines.Num() - 1));
 	Window.OnSelect = MoveTemp(OnPick);
 	Window.bRequireSelection = true;
+	Window.bLinksOnly = true;
 	Queue.Insert(MoveTemp(Window), 0);
 }
 
@@ -124,6 +125,24 @@ void FZztScrollQueue::MoveCursor(int32 Delta)
 	}
 	FZztScroll& Scroll = Queue[0];
 	Scroll.bMoved = true;
+	if (Scroll.bLinksOnly)
+	{
+		const int32 Step = Delta > 0 ? 1 : -1;
+		for (int32 Left = FMath::Abs(Delta); Left > 0; --Left)
+		{
+			int32 Next = Scroll.Cursor + Step;
+			while (Scroll.Lines.IsValidIndex(Next) && !Scroll.Lines[Next].bHyperlink)
+			{
+				Next += Step;
+			}
+			if (!Scroll.Lines.IsValidIndex(Next))
+			{
+				break;
+			}
+			Scroll.Cursor = Next;
+		}
+		return;
+	}
 	Scroll.Cursor = FMath::Clamp(Scroll.Cursor + Delta, 0, FMath::Max(0, Scroll.Lines.Num() - 1));
 }
 
