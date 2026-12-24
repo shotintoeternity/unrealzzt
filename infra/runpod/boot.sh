@@ -14,13 +14,17 @@ set -u
 log() { echo "== $(date -u +%T) $*"; }
 
 log "desktop"
-{ command -v Xvfb && command -v unzip; } >/dev/null || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb xdotool unzip; } >/dev/null 2>&1
+{ command -v Xvfb && command -v unzip && command -v ffmpeg; } >/dev/null || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb xdotool unzip ffmpeg; } >/dev/null 2>&1
 if ! cmp -s "$HOME/xvfb-entrypoint.sh" /etc/entrypoint.sh; then
 	sudo cp -n /etc/entrypoint.sh /etc/entrypoint.orig.sh
 	sudo cp "$HOME/xvfb-entrypoint.sh" /etc/entrypoint.sh
 	for p in $(pgrep -f '^/bin/bash -e /etc/entrypoint.sh'); do sudo kill -9 "$p"; done
 	sudo kill -HUP "$(cat /tmp/supervisord.pid)"
 fi
+
+# An idle sink is suspended, and its monitor then yields nothing at all, which
+# stalls the sound stream; keep it running.
+pactl unload-module module-suspend-on-idle >/dev/null 2>&1 || true
 
 log "zzt server and relay"
 for p in $(pgrep -x zzt-server) $(pgrep -x originless); do kill "$p"; done

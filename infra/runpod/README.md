@@ -51,3 +51,11 @@ The ZZT browser client is at the pod's proxy URL for port 8081.
 
 Stopping the pod keeps the volume (billed while stopped), but a stopped pod
 resumes only on its own machine, which may have no free GPU then.
+
+## Sound
+
+The remote desktop carries no audio. The game plays through SDL into the
+pod's PulseAudio, and the relay on 8081 streams that as MP3: open
+`https://<pod>-8081.proxy.runpod.net/unreal-listen` in another tab and press
+Play. It runs about a second behind the picture; Pixel Streaming (U0.4) is
+the low-latency way.
