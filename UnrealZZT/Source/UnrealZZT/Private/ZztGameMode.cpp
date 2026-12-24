@@ -370,8 +370,8 @@ void AZztGameMode::UpdateDarkness()
 	{
 		P->SetVisibility(true);
 		// True photoreal is exposed lower, so its lantern burns brighter.
-		P->SetIntensity((bTorch ? 45.f : 3.f) * (bReal ? 4.f : 1.f));
-		P->SetAttenuationRadius(bTorch ? 800.f : 180.f);
+		P->SetIntensity((bTorch ? 45.f : 6.f) * (bReal ? 4.f : 1.f));
+		P->SetAttenuationRadius(bTorch ? 800.f : 260.f);
 	}
 }
 
