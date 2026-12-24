@@ -240,6 +240,7 @@ void AZztView3D::LoadReal()
 		}
 	}
 	FireSystem = LoadObject<UParticleSystem>(nullptr, *FString::Printf(TEXT("%s/Particles/P_Fire.P_Fire"), Starter));
+	ExplosionSystem = LoadObject<UParticleSystem>(nullptr, *FString::Printf(TEXT("%s/Particles/P_Explosion.P_Explosion"), Starter));
 	if (!RealMeshes[static_cast<int32>(ERealMesh::Cube)])
 	{
 		UE_LOG(LogTemp, Error, TEXT("ZZT: Starter Content is missing from /Game/StarterContent"));
@@ -526,6 +527,13 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		case Zzt::Bomb:
 			Prop(ERealMesh::Sphere, ERealFinish::Iron, C, Middle, FVector(52.f, 52.f, 52.f));
 			Prop(ERealMesh::Cylinder, ERealFinish::Paper, 0, Middle + FVector(0.f, 0.f, 50.f), FVector(5.f, 5.f, 14.f));
+			if (Cell.Ch >= '1' && Cell.Ch <= '9')
+			{
+				// Lit (it shows its countdown): the fuse sparks.
+				Prop(ERealMesh::Sphere, ERealFinish::Orb, 14, Middle + FVector(0.f, 0.f, 64.f), FVector(10.f, 10.f, 10.f));
+				Light(Middle + FVector(0.f, 0.f, 70.f), FVector(1.f, 0.7f, 0.3f), 4.f, 300.f, false);
+				LitBombs.Add(Y * Zzt::BoardWidth + X, Cell.Ch - '0');
+			}
 			return true;
 		case Zzt::Energizer:
 			Prop(ERealMesh::Sphere, ERealFinish::Orb, C, Middle + FVector(0.f, 0.f, 30.f), FVector(46.f, 46.f, 46.f));
@@ -753,6 +761,27 @@ void AZztView3D::UploadReal()
 		}
 	}
 
+	// A bomb that was about to go and is gone has gone off.
+	if (ExplosionSystem)
+	{
+		for (const TPair<int32, uint8>& Was : LastLitBombs)
+		{
+			if (Was.Value <= 2 && !LitBombs.Contains(Was.Key))
+			{
+				const int32 X = Was.Key % Zzt::BoardWidth;
+				const int32 Y = Was.Key / Zzt::BoardWidth;
+				UParticleSystemComponent* Blast = NewObject<UParticleSystemComponent>(this);
+				Blast->SetTemplate(ExplosionSystem);
+				Blast->bAutoDestroy = true;
+				Blast->SetupAttachment(Mesh);
+				Blast->SetRelativeLocation(ToUnreal(X + 0.5f, 0.f, (Y + 0.5f) * TileDepth) + FVector(0.f, 0.f, 40.f));
+				Blast->RegisterComponent();
+				Blast->ActivateSystem();
+			}
+		}
+	}
+	LastLitBombs = LitBombs;
+
 	// Fire on every torch, kept from one rebuild to the next.
 	for (auto It = Fires.CreateIterator(); It; ++It)
 	{
@@ -798,6 +827,8 @@ void AZztView3D::ClearReal()
 	Props.Reset();
 	LightSpots.Reset();
 	FireCells.Reset();
+	LitBombs.Reset();
+	LastLitBombs.Reset();
 	for (UStaticMeshComponent* Component : PropComponents)
 	{
 		Component->SetVisibility(false);

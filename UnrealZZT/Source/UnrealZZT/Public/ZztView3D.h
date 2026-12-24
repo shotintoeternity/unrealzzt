@@ -201,6 +201,10 @@ private:
 	TArray<FRealProp> Props;
 	TArray<FRealLight> LightSpots;
 	TSet<int32> FireCells;
+	// Lit bombs by board cell, with the countdown each shows: one that was
+	// about to go and is gone has gone off.
+	TMap<int32, uint8> LitBombs;
+	TMap<int32, uint8> LastLitBombs;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> RealBaseMaterial;
@@ -227,6 +231,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UParticleSystem> FireSystem;
+
+	UPROPERTY()
+	TObjectPtr<UParticleSystem> ExplosionSystem;
 
 	// Imported creature models under /Game/Creatures, by element.
 	UPROPERTY()

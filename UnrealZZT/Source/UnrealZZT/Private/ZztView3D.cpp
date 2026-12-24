@@ -278,6 +278,11 @@ void AZztView3D::ApplyFrame(const FZztFrame& Frame)
 	{
 		bDirty = true;
 	}
+	if (Changes.bBoardChanged)
+	{
+		// A bomb on the board left behind did not go off.
+		LastLitBombs.Reset();
+	}
 }
 
 void AZztView3D::SetRoster(const TArray<FZztPlayer>& Players)
@@ -542,6 +547,7 @@ void AZztView3D::Build()
 		Props.Reset();
 		LightSpots.Reset();
 		FireCells.Reset();
+		LitBombs.Reset();
 	}
 	// The floor is plain, without the dot zztmmo's view draws on it.
 	const uint8 Dot = ChBlank;
