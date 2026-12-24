@@ -73,6 +73,13 @@ bool AZztPawn::AtEyeLevel() const
 
 void AZztPawn::Tick(float DeltaSeconds)
 {
+	if (AZztGameMode* TextMode = GetMode())
+	{
+		if (AZztView3D* TextView = TextMode->GetView())
+		{
+			TextView->SetFlatText(Rig.bIsometric && Rig.Mode == EZztViewMode::World);
+		}
+	}
 	Super::Tick(DeltaSeconds);
 
 	const double Now = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0;
