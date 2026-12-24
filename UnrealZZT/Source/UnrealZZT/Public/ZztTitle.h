@@ -12,6 +12,8 @@
 struct FZztWorldEntry
 {
 	FString World;
+	FString Id;
+	FString Kind; // classic, local or dreamed; empty from an older server
 	FString Title;
 	FString Author;
 	FString Created;
@@ -40,6 +42,9 @@ public:
 	void Pump();
 
 	void FetchWorlds(TFunction<void(bool bOk, const TArray<FZztWorldEntry>& Worlds)> OnDone);
+	// The list with the server's shelves (world_list.ts fetchWorldList).
+	void FetchWorldList(TFunction<void(bool bOk, const TArray<FZztWorldEntry>& Worlds, const TArray<struct FZztWorldShelf>& Shelves)> OnDone);
+	static TArray<struct FZztWorldShelf> ParseShelves(const FString& Json);
 	// GETs a {title, lines} document, as main.ts fetchLines does.
 	void FetchLines(const FString& Path, TFunction<void(bool bOk, const FString& Title, const TArray<FString>& Lines)> OnDone);
 

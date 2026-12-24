@@ -1,5 +1,7 @@
 #include "ZztTextScreen.h"
 
+#include "ZztColorPicker.h"
+
 namespace
 {
 	FString Bytes(std::initializer_list<uint8> Codes)
@@ -443,7 +445,7 @@ void FZztTextScreen::DrawPopupEntry(const FString& Question, const FString& Buff
 	Write(FieldX, FieldY, 0x4E, Buffer);
 }
 
-void FZztTextScreen::DrawTitleSidebar(const FString& WorldName, int32 Players, int32 Editors)
+void FZztTextScreen::DrawTitleSidebar(const FString& WorldName, int32 Players, int32 Editors, bool bColorPicked)
 {
 	for (int32 Y = 3; Y <= 24; ++Y)
 	{
@@ -490,4 +492,66 @@ void FZztTextScreen::DrawTitleSidebar(const FString& WorldName, int32 Players, i
 	Write(65, 21, 0x1E, TEXT(" Feedback"));
 	Write(62, 23, 0x70, TEXT(" C "));
 	Write(65, 23, 0x1E, TEXT(" Your color"));
+	// The swatch, only once a colour has been picked; the HUD tints it.
+	if (bColorPicked)
+	{
+		Set(78, 23, 0x02, 0x1F);
+	}
+}
+
+void FZztTextScreen::DrawColorPicker(const FZztColorPicker& Picker)
+{
+	DrawTextWindow(TEXT("Your Player Color"), TArray<FString>(), 1);
+	const int32 FirstRow = TwY + 3;
+	const int32 LastRow = TwY + TwH - 1;
+	const int32 ColumnX[2] = {TwX + 4, TwX + 25};
+	const int32 VanillaRow = FirstRow + 1;
+	const int32 GridTop = VanillaRow + 2;
+	const int32 CustomRow = GridTop + FZztColorPicker::GridRows;
+	const FString InnerEmpty = FString::ChrN(TwW - 5, TEXT(' '));
+	for (int32 Y = FirstRow; Y <= LastRow; ++Y)
+	{
+		Write(TwX + 2, Y, 0x1E, InnerEmpty);
+	}
+	auto Cursor = [this](int32 X, int32 Y, bool bOn)
+	{
+		FString Glyph;
+		Glyph.AppendChar(bOn ? static_cast<TCHAR>(0x10) : TEXT(' '));
+		Write(X, Y, bOn ? 0x1C : 0x1E, Glyph);
+	};
+	Write(TwX + 4, FirstRow, 0x1A, TEXT("Pick a color for your smiley:"));
+	Cursor(ColumnX[0], VanillaRow, Picker.Selected == FZztColorPicker::VanillaIndex);
+	Set(ColumnX[0] + 2, VanillaRow, 0x02, 0x1F);
+	Write(ColumnX[0] + 4, VanillaRow, Picker.Selected == FZztColorPicker::VanillaIndex ? 0x1F : 0x1E, TEXT("Default (white on blue)"));
+	for (int32 I = 0; I < 16; ++I)
+	{
+		const int32 X = ColumnX[I / FZztColorPicker::GridRows];
+		const int32 Y = GridTop + I % FZztColorPicker::GridRows;
+		Cursor(X, Y, Picker.Selected == I);
+		// The player in the colour as foreground, on black.
+		Set(X + 1, Y, ' ', 0x00);
+		Set(X + 2, Y, 0x02, static_cast<uint8>(I));
+		Set(X + 3, Y, ' ', 0x00);
+		Write(X + 4, Y, Picker.Selected == I ? 0x1F : 0x1E, FZztColorPicker::DosPicks[I].Name);
+	}
+	const bool bCustom = Picker.Selected == FZztColorPicker::CustomIndex;
+	Cursor(ColumnX[0], CustomRow, bCustom);
+	FString Typed = TEXT("#") + Picker.Custom;
+	while (Typed.Len() < 1 + FZztColorPicker::HexDigits)
+	{
+		Typed.AppendChar(static_cast<TCHAR>(0xFA));
+	}
+	Write(ColumnX[0] + 2, CustomRow, bCustom ? 0x1F : 0x1E, TEXT("Any color: "));
+	Write(ColumnX[0] + 14, CustomRow, bCustom ? 0x70 : 0x1E, Typed);
+	if (Picker.Custom.Len() == FZztColorPicker::HexDigits)
+	{
+		Set(ColumnX[0] + 22, CustomRow, 0x02, 0x1F);
+	}
+	FString Hint;
+	Hint.AppendChar(0x18);
+	Hint.AppendChar(0x19);
+	Hint.AppendChar(0x1B);
+	Hint.AppendChar(0x1A);
+	Hint += TEXT(" move   Enter picks   Esc cancels");
+	Write(TwX + (TwW - Hint.Len()) / 2, LastRow, 0x1A, Hint);
 }

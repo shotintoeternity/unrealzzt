@@ -20,6 +20,8 @@ enum class EZztPrompt : uint8
 	SaveName,    // SidebarPromptString("Save game:", ".SAV", 8, alphanumeric)
 	Chat,        // the Global Chat window (zztmmo's C)
 	PopupEntry,  // PopupPromptString: a question over a red box ("PM bob:")
+	WorldSearch, // the title's "Choose a World" window, with its search row
+	ColorPicker, // the title's "Your Player Color" window
 };
 class UZztConnection;
 
@@ -46,6 +48,12 @@ public:
 	void PlayWorld();
 	void LeaveToTitle();
 	void ShowWorlds();
+	const struct FZztWorldSearch& GetWorldSearch() const { return *WorldSearch; }
+	void WorldSearchChar(TCHAR Ch);
+	const struct FZztColorPicker& GetColorPicker() const { return *ColorPicker; }
+	void ColorPickerChar(TCHAR Ch);
+	// The stored player colour, "#rrggbb" or empty.
+	const FString& GetPlayerColor() const { return PlayerColor; }
 	// Once a frame, from the HUD: the title's stream and the timers.
 	void FrameTick();
 
@@ -117,6 +125,14 @@ private:
 	UPROPERTY()
 	TObjectPtr<class UZztTitle> Title;
 	bool bOnTitle = false;
+	TSharedPtr<struct FZztWorldSearch> WorldSearch;
+	TSharedPtr<struct FZztColorPicker> ColorPicker;
+	// The C that opened the picker also arrives as a typed character.
+	double ColorOpenedAt = -1.0;
+	// Kept in GameUserSettings.ini, this machine's equivalent of the
+	// browser's localStorage for a guest.
+	FString PlayerColor;
+	void SavePlayerColor(const FString& Color);
 	// Runs once the last open window closes: the high-score chain opens its
 	// next step, or a finished game returns to the title.
 	TFunction<void()> AfterWindows;

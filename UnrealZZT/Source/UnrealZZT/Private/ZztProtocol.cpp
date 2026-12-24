@@ -322,11 +322,15 @@ bool ZztProtocol::ParseFrame(const FString& Json, FZztFrame& Out, FString& OutTy
 	return false;
 }
 
-FString ZztProtocol::JoinMessage(const FString& Name)
+FString ZztProtocol::JoinMessage(const FString& Name, const FString& Color)
 {
 	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
 	Obj->SetStringField(TEXT("type"), TEXT("join"));
 	Obj->SetStringField(TEXT("name"), Name);
+	if (!Color.IsEmpty())
+	{
+		Obj->SetStringField(TEXT("color"), Color);
+	}
 	Obj->SetBoolField(TEXT("semantic"), true);
 	return Write(Obj);
 }

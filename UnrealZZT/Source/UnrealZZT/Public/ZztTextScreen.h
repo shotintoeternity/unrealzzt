@@ -36,7 +36,9 @@ public:
 	void DrawSidebar();
 	// title.ts drawTitleSidebar: GameDrawSidebar's E_MONITOR branch, the
 	// title screen's menu. Players and Editors are the server's occupancy.
-	void DrawTitleSidebar(const FString& WorldName, int32 Players, int32 Editors);
+	void DrawTitleSidebar(const FString& WorldName, int32 Players, int32 Editors, bool bColorPicked = false);
+	// color_picker.ts renderColorPicker.
+	void DrawColorPicker(const struct FZztColorPicker& Picker);
 	void UpdateSidebar(const FZztHud& Hud);
 
 	// main.ts drawView3DRows: the 3 key's row, and in the world the camera

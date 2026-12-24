@@ -219,7 +219,9 @@ namespace ZztProtocol
 	bool ParseFrame(const FString& Json, FZztFrame& Out, FString& OutType);
 
 	// The first message on the socket. Asks for the semantic fields.
-	FString JoinMessage(const FString& Name);
+	// Color is "#rrggbb" or empty for the vanilla player (omitted, as
+	// resume.ts buildJoinMessage omits it).
+	FString JoinMessage(const FString& Name, const FString& Color = FString());
 
 	// Key is a command byte (such as 'T' to light a torch). The server reads
 	// it only when Keymask is 0 (inputMessageToPlayerInput).

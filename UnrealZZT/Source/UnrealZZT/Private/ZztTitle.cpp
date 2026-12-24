@@ -1,5 +1,7 @@
 #include "ZztTitle.h"
 
+#include "ZztWorldSearch.h"
+
 #include "Dom/JsonObject.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
 #include "HttpModule.h"
@@ -217,6 +219,11 @@ TArray<FZztWorldEntry> UZztTitle::ParseWorlds(const FString& Json)
 		{
 			// world_list.ts normalizeWorldEntries.
 			(*Object)->TryGetStringField(TEXT("world"), Entry.World);
+			if (!(*Object)->TryGetStringField(TEXT("id"), Entry.Id) || Entry.Id.IsEmpty())
+			{
+				Entry.Id = Entry.World;
+			}
+			(*Object)->TryGetStringField(TEXT("kind"), Entry.Kind);
 			if (!(*Object)->TryGetStringField(TEXT("title"), Entry.Title) || Entry.Title.IsEmpty())
 			{
 				Entry.Title = Entry.World;
@@ -240,6 +247,7 @@ TArray<FZztWorldEntry> UZztTitle::ParseWorlds(const FString& Json)
 				Name.LeftInline(Paren);
 			}
 			Entry.World = Name;
+			Entry.Id = Name;
 			Entry.Title = Name;
 			Entry.Author = TEXT("Unknown");
 		}
@@ -270,6 +278,70 @@ void UZztTitle::FetchWorlds(TFunction<void(bool, const TArray<FZztWorldEntry>&)>
 			return;
 		}
 		OnDone(true, ParseWorlds(Response->GetContentAsString()));
+	});
+	Request->ProcessRequest();
+}
+
+TArray<FZztWorldShelf> UZztTitle::ParseShelves(const FString& Json)
+{
+	// world_list.ts normalizeWorldShelves: a shelf needs an id, a title and a world.
+	TArray<FZztWorldShelf> Out;
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Json);
+	const TArray<TSharedPtr<FJsonValue>>* Shelves = nullptr;
+	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid() || !Root->TryGetArrayField(TEXT("shelves"), Shelves))
+	{
+		return Out;
+	}
+	for (const TSharedPtr<FJsonValue>& Value : *Shelves)
+	{
+		const TSharedPtr<FJsonObject>* Object = nullptr;
+		if (!Value->TryGetObject(Object))
+		{
+			continue;
+		}
+		FZztWorldShelf Shelf;
+		(*Object)->TryGetStringField(TEXT("id"), Shelf.Id);
+		(*Object)->TryGetStringField(TEXT("title"), Shelf.Title);
+		const TArray<TSharedPtr<FJsonValue>>* Worlds = nullptr;
+		if ((*Object)->TryGetArrayField(TEXT("worlds"), Worlds))
+		{
+			for (const TSharedPtr<FJsonValue>& W : *Worlds)
+			{
+				FString Name;
+				if (W->TryGetString(Name))
+				{
+					Shelf.Worlds.Add(Name);
+				}
+			}
+		}
+		if (!Shelf.Id.IsEmpty() && !Shelf.Title.IsEmpty() && Shelf.Worlds.Num() > 0)
+		{
+			Out.Add(MoveTemp(Shelf));
+		}
+	}
+	return Out;
+}
+
+void UZztTitle::FetchWorldList(TFunction<void(bool, const TArray<FZztWorldEntry>&, const TArray<FZztWorldShelf>&)> OnDone)
+{
+	TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
+	Request->SetURL(HttpBase + TEXT("/api/worlds"));
+	Request->SetVerb(TEXT("GET"));
+	TWeakObjectPtr<UZztTitle> WeakThis(this);
+	Request->OnProcessRequestComplete().BindLambda([WeakThis, OnDone](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk)
+	{
+		if (!WeakThis.IsValid())
+		{
+			return;
+		}
+		if (!bOk || !Response.IsValid() || Response->GetResponseCode() != 200)
+		{
+			OnDone(false, TArray<FZztWorldEntry>(), TArray<FZztWorldShelf>());
+			return;
+		}
+		const FString Body = Response->GetContentAsString();
+		OnDone(true, ParseWorlds(Body), ParseShelves(Body));
 	});
 	Request->ProcessRequest();
 }

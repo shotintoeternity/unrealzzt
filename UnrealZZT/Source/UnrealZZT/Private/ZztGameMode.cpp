@@ -13,6 +13,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "ZztPawn.h"
 #include "ZztTitle.h"
+#include "ZztWorldSearch.h"
+#include "ZztColorPicker.h"
+#include "Misc/ConfigCacheIni.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
 #include "Kismet/KismetSystemLibrary.h"
 
@@ -40,6 +43,11 @@ void AZztGameMode::StartPlay()
 
 	// main.ts opens on the title screen of the world the address names; -ZztPlay
 	// skips straight into it.
+	GConfig->GetString(TEXT("ZZTMMO"), TEXT("PlayerColor"), PlayerColor, GGameUserSettingsIni);
+	if (!FZztColorPicker::IsHexColor(PlayerColor))
+	{
+		PlayerColor.Reset();
+	}
 	Title = NewObject<UZztTitle>(this);
 	Title->Init(Connection->HttpBase());
 	if (FParse::Param(FCommandLine::Get(), TEXT("ZztPlay")))
@@ -619,6 +627,84 @@ bool AZztGameMode::PromptKey(const FKey& Key)
 		}
 		return true;
 	}
+	if (Prompt == EZztPrompt::ColorPicker)
+	{
+		// color_picker.ts colorPickerKey; hex digits come from the viewport.
+		if (Key == EKeys::Escape)
+		{
+			Prompt = EZztPrompt::None;
+		}
+		else if (Key == EKeys::Enter)
+		{
+			FString Value;
+			if (ColorPicker->Value(Value))
+			{
+				Prompt = EZztPrompt::None;
+				SavePlayerColor(Value);
+			}
+		}
+		else if (Key == EKeys::Up)
+		{
+			ColorPicker->Up();
+		}
+		else if (Key == EKeys::Down)
+		{
+			ColorPicker->Down();
+		}
+		else if (Key == EKeys::Left)
+		{
+			ColorPicker->Left();
+		}
+		else if (Key == EKeys::Right)
+		{
+			ColorPicker->Right();
+		}
+		else if (Key == EKeys::BackSpace)
+		{
+			ColorPicker->Backspace();
+		}
+		return true;
+	}
+	if (Prompt == EZztPrompt::WorldSearch)
+	{
+		// modal.ts worldSearchKey; characters come from UZztGameViewportClient.
+		constexpr int32 Page = 18 - 4; // TEXT_WINDOW_PAGE
+		if (Key == EKeys::Escape)
+		{
+			Prompt = EZztPrompt::None;
+		}
+		else if (Key == EKeys::Enter)
+		{
+			if (const FZztWorldEntry* Entry = WorldSearch->Current())
+			{
+				// enterWorld: picking a world shows its title board; P plays it.
+				const FString World = Entry->World;
+				Prompt = EZztPrompt::None;
+				ShowTitle(World);
+			}
+		}
+		else if (Key == EKeys::Up)
+		{
+			WorldSearch->Move(-1);
+		}
+		else if (Key == EKeys::Down)
+		{
+			WorldSearch->Move(1);
+		}
+		else if (Key == EKeys::PageUp)
+		{
+			WorldSearch->Move(-Page);
+		}
+		else if (Key == EKeys::PageDown)
+		{
+			WorldSearch->Move(Page);
+		}
+		else if (Key == EKeys::BackSpace)
+		{
+			WorldSearch->Backspace();
+		}
+		return true;
+	}
 	if (Prompt == EZztPrompt::YesNo)
 	{
 		// modal.ts yesNoKey: Y answers yes; N or Escape answers no.
@@ -768,6 +854,7 @@ void AZztGameMode::PlayWorld()
 	LastBoardId = -1;
 	Roster.Reset();
 	Connection->Reset();
+	Connection->PlayerColor = PlayerColor;
 	Connection->Connect(TEXT("Unreal"), Title->GetWorldName());
 }
 
@@ -792,9 +879,9 @@ void AZztGameMode::LeaveToTitle()
 
 void AZztGameMode::ShowWorlds()
 {
-	Title->FetchWorlds([this](bool bOk, const TArray<FZztWorldEntry>& Worlds)
+	Title->FetchWorldList([this](bool bOk, const TArray<FZztWorldEntry>& Worlds, const TArray<FZztWorldShelf>& Shelves)
 	{
-		if (!bOnTitle)
+		if (!bOnTitle || Prompt != EZztPrompt::None)
 		{
 			return;
 		}
@@ -808,50 +895,46 @@ void AZztGameMode::ShowWorlds()
 			Scrolls.OfferWindow(TEXT("ZZT Worlds"), {FString(), TEXT("  There are no ZZT worlds."), FString()}, true);
 			return;
 		}
-		// modal.ts worldSearchLines: a title row with the .ZZT file it is,
-		// then a by-line, then who is in it.
-		auto Fit = [](const FString& Text, int32 Width)
+		WorldSearch = MakeShared<FZztWorldSearch>();
+		WorldSearch->Entries = Worlds;
+		WorldSearch->Shelves = Shelves;
+		Title->Occupancy = 0;
+		Title->EditorOccupancy = 0;
+		for (const FZztWorldEntry& Entry : Worlds)
 		{
-			if (Text.Len() <= Width)
-			{
-				return Text;
-			}
-			FString Cut = Text.Left(FMath::Max(0, Width - 1));
-			Cut.AppendChar(static_cast<TCHAR>(0x1A));
-			return Cut;
-		};
-		TArray<FString> Lines = {TEXT("$Choose a world, then press ENTER"), FString()};
-		for (int32 I = 0; I < Worlds.Num(); ++I)
-		{
-			const FZztWorldEntry& E = Worlds[I];
-			const FString File = FString::Printf(TEXT(" (%s.ZZT)"), *E.World);
-			const int32 Room = FMath::Max(14, 38 - 2 - File.Len());
-			Lines.Add(FString::Printf(TEXT("!%s;%s"), *E.World, *Fit(TEXT("  ") + Fit(E.Title, Room) + File, 38)));
-			const FString Played = E.PlayCount > 0 ? FString::Printf(TEXT("  %d plays"), E.PlayCount) : FString();
-			Lines.Add(Fit(FString::Printf(TEXT("  by %s  %s%s"), *E.Author, E.Created.IsEmpty() ? TEXT("????") : *E.Created, *Played), 42));
-			TArray<FString> Parts;
-			if (E.Players > 0)
-			{
-				Parts.Add(FString::Printf(TEXT("%d %s currently online"), E.Players, E.Players == 1 ? TEXT("player") : TEXT("players")));
-			}
-			if (E.Editors > 0)
-			{
-				Parts.Add(FString::Printf(TEXT("%d %s"), E.Editors, E.Editors == 1 ? TEXT("editor") : TEXT("editors")));
-			}
-			if (Parts.Num() > 0)
-			{
-				Lines.Add(Fit(TEXT("   (") + FString::Join(Parts, TEXT(", ")) + TEXT(")"), 42));
-			}
+			Title->Occupancy += Entry.Players;
+			Title->EditorOccupancy += Entry.Editors;
 		}
-		// enterWorld: picking a world shows its title board; P plays it.
-		Scrolls.OfferLines(TEXT("Choose a World"), Lines, 2, [this](const FString& World)
-		{
-			if (bOnTitle)
-			{
-				ShowTitle(World);
-			}
-		});
+		Prompt = EZztPrompt::WorldSearch;
 	});
+}
+
+void AZztGameMode::SavePlayerColor(const FString& Color)
+{
+	PlayerColor = Color;
+	GConfig->SetString(TEXT("ZZTMMO"), TEXT("PlayerColor"), *Color, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void AZztGameMode::ColorPickerChar(TCHAR Ch)
+{
+	if (Prompt == EZztPrompt::ColorPicker && ColorPicker.IsValid())
+	{
+		if ((Ch == TEXT('c') || Ch == TEXT('C')) && GetWorld()->GetRealTimeSeconds() - ColorOpenedAt < 0.25)
+		{
+			ColorOpenedAt = -1.0;
+			return;
+		}
+		ColorPicker->Type(Ch);
+	}
+}
+
+void AZztGameMode::WorldSearchChar(TCHAR Ch)
+{
+	if (Prompt == EZztPrompt::WorldSearch && WorldSearch.IsValid())
+	{
+		WorldSearch->Type(Ch);
+	}
 }
 
 void AZztGameMode::OpenFetchedWindow(const FString& Path, const FString& FallbackTitle)
@@ -922,7 +1005,14 @@ bool AZztGameMode::TitleKey(const FKey& Key)
 			}
 		});
 	}
-	else if (Key == EKeys::R || Key == EKeys::D || Key == EKeys::E || Key == EKeys::C || Key == EKeys::G)
+	else if (Key == EKeys::C)
+	{
+		// openColorPicker: the pick is stored and read again at every join.
+		ColorPicker = MakeShared<FZztColorPicker>(FZztColorPicker::Open(PlayerColor));
+		Prompt = EZztPrompt::ColorPicker;
+		ColorOpenedAt = GetWorld()->GetRealTimeSeconds();
+	}
+	else if (Key == EKeys::R || Key == EKeys::D || Key == EKeys::E || Key == EKeys::G)
 	{
 		// Restore, dream, the editor, colour and sign-in are the browser's for now.
 		Scrolls.OfferWindow(TEXT("ZZTMMO"), {FString(), TEXT("  That one is in the browser version"), TEXT("  for now."), FString()}, true);

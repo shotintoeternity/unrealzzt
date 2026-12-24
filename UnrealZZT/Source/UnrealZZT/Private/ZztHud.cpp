@@ -1,6 +1,8 @@
 #include "ZztHud.h"
 
 #include "ZztTitle.h"
+#include "ZztWorldSearch.h"
+#include "ZztColorPicker.h"
 
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -55,7 +57,7 @@ void AZztHud::DrawHUD()
 				Screen.Set(X, Y, TitleScreen->ChAt(X, Y), TitleScreen->ColorAt(X, Y));
 			}
 		}
-		Screen.DrawTitleSidebar(TitleScreen->GetWorldName(), TitleScreen->Occupancy, TitleScreen->EditorOccupancy);
+		Screen.DrawTitleSidebar(TitleScreen->GetWorldName(), TitleScreen->Occupancy, TitleScreen->EditorOccupancy, !Mode->GetPlayerColor().IsEmpty());
 	}
 	else
 	{
@@ -187,6 +189,34 @@ void AZztHud::DrawWindows(const AZztGameMode* Mode, bool bBlinkOn)
 	case EZztPrompt::YesNo:
 		Screen.DrawYesNo(Mode->GetPromptMessage(), bBlinkOn);
 		break;
+	case EZztPrompt::ColorPicker:
+		Screen.DrawColorPicker(Mode->GetColorPicker());
+		break;
+	case EZztPrompt::WorldSearch:
+	{
+		// modal.ts renderWorldSearch: the list, its match count under the
+		// instruction, and the search row near the window's foot.
+		const FZztWorldSearch& Search = Mode->GetWorldSearch();
+		const int32 LinePos = Search.LinePos();
+		Screen.DrawTextWindow(TEXT("Choose a World"), Search.Lines(), LinePos, false);
+		constexpr int32 WindowX = 5, WindowY = 3, WindowHeight = 18;
+		constexpr int32 SearchRow = WindowY + WindowHeight - 2;
+		const int32 Count = Search.Matches().Num();
+		const int32 CountY = WindowY + 2 - LinePos + WindowHeight / 2 + 1;
+		if (CountY >= WindowY + 3 && CountY < SearchRow)
+		{
+			const FString CountText = Count == 1 ? FString(TEXT("1 match")) : FString::Printf(TEXT("%d matches"), Count);
+			Screen.Write(WindowX + 4 + FZztWorldSearch::DetailWidth - CountText.Len(), CountY, 0x1F, CountText);
+		}
+		const FString Label = TEXT("Type to search: ");
+		FString Input = Search.Query;
+		Input.AppendChar(static_cast<TCHAR>(0xDB));
+		const int32 MaxInput = FZztWorldSearch::DetailWidth - Label.Len();
+		Input = FZztWorldSearch::Fit(Input, MaxInput);
+		Input += FString::ChrN(MaxInput - Input.Len(), TEXT(' '));
+		Screen.Write(WindowX + 4, SearchRow, 0x70, Label + Input);
+		break;
+	}
 	case EZztPrompt::PopupEntry:
 		Screen.DrawPopupEntry(Mode->GetPromptMessage(), Mode->GetPromptBuffer());
 		break;
@@ -216,6 +246,16 @@ void AZztHud::DrawCells(const AZztGameMode* Mode, UTexture2D* Atlas)
 		}
 		const FColor Tint = FColor::FromHex(Player.Color);
 		Tints.Add((Player.Y - 1) * FZztTextScreen::Cols + (Player.X - 1), Tint);
+	}
+	// The title menu's swatch and the picker's typed preview are painted by
+	// the same tint as the board's players (TITLE_COLOR_SWATCH, colorPickerPreview).
+	if (Mode->IsOnTitle() && !Mode->GetPlayerColor().IsEmpty())
+	{
+		Tints.Add(23 * FZztTextScreen::Cols + 78, FColor::FromHex(Mode->GetPlayerColor()));
+	}
+	if (Mode->GetPrompt() == EZztPrompt::ColorPicker && Mode->GetColorPicker().Custom.Len() == FZztColorPicker::HexDigits)
+	{
+		Tints.Add(17 * FZztTextScreen::Cols + 31, FColor::FromHex(Mode->GetColorPicker().Custom));
 	}
 
 	const float CellW = Canvas->ClipX / FZztTextScreen::Cols;

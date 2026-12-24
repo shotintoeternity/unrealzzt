@@ -22,6 +22,10 @@ public:
 	UPROPERTY(Config)
 	FString DefaultServerUrl;
 
+	// The picked player colour, read again at every join so a pick made on
+	// the title reaches the next room.
+	FString PlayerColor;
+
 	// Joins World's room (the URL's ?world=), or the URL's own world if empty.
 	void Connect(const FString& PlayerName, const FString& World = FString());
 	void Close();

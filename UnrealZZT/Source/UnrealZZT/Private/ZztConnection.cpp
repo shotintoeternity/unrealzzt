@@ -92,7 +92,7 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 	{
 		if (UZztConnection* Self = WeakThis.Get())
 		{
-			Self->Socket->Send(ZztProtocol::JoinMessage(Self->PendingName));
+			Self->Socket->Send(ZztProtocol::JoinMessage(Self->PendingName, Self->PlayerColor));
 			Self->OnStatus.Broadcast(TEXT("connected"));
 		}
 	});
