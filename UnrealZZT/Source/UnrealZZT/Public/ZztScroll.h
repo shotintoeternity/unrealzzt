@@ -63,6 +63,9 @@ public:
 	// Updates the open window named Title in place, its cursor following the
 	// newest line; opens it if it is not the one on screen.
 	void UpdateWindow(const FString& Title, const TArray<FString>& Lines);
+	// Drops this client's own windows named Title (they owe no reply), as
+	// openModal replaces the window on screen.
+	void RemoveWindow(const FString& Title);
 
 	// main.ts openSelectList: Entries become "!entry;entry" lines below the
 	// header, the cursor on the first entry; picking one calls OnPick.

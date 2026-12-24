@@ -69,6 +69,12 @@ EZztViewMode FZztCameraRig::Cycle()
 
 bool FZztCameraRig::Zoom(float Delta)
 {
+	if (bIsometric && Mode == EZztViewMode::World)
+	{
+		// The isometric view zooms its frame, never into first person.
+		IsoWidth = FMath::Clamp(IsoWidth * FMath::Clamp(1.f + Delta * ZoomRate, 0.5f, 2.f), IsoWidthMin, IsoWidthMax);
+		return false;
+	}
 	const bool bBefore = bFirstPerson;
 	if (bFirstPerson)
 	{
@@ -190,12 +196,22 @@ FZztCameraPose FZztCameraRig::Update(float DeltaSeconds, float PlayerX, float Pl
 		Pose.bOrthographic = true;
 		if (bIsometric && Mode == EZztViewMode::World)
 		{
+			// The true isometric elevation, atan(1/sqrt 2). Quarter 0 looks
+			// from the south-east; each quarter turns the eye 90 degrees west.
+			const float K = bSnapNext ? 1.f : 1.f - FMath::Exp(-DeltaSeconds * 8.f);
+			IsoYaw = LerpAngle(IsoYaw, PI / 4.f - IsoQuarter * PI / 2.f, K);
+			FVector Goal = bGhost ? GhostAt : FVector(PlayerX, 0.f, PlayerZ);
+			// Past the board's own size there is nothing to follow.
+			const float HalfW = FMath::Min(IsoWidth * 0.5f, BoardW / 2.f);
+			const float HalfD = FMath::Min(IsoWidth * 0.32f, BoardD / 2.f);
+			Goal.X = FMath::Clamp(Goal.X, HalfW, BoardW - HalfW);
+			Goal.Z = FMath::Clamp(Goal.Z, HalfD, BoardD - HalfD);
+			IsoTarget = bSnapNext ? Goal : FMath::Lerp(IsoTarget, Goal, K);
 			const float Far = FlatDistance;
 			const float Elev = FMath::DegreesToRadians(35.264f);
-			const float Azimuth = FMath::DegreesToRadians(45.f);
-			Pose.Look = Center;
-			Pose.Eye = Center + FVector(FMath::Sin(Azimuth) * FMath::Cos(Elev), FMath::Sin(Elev), FMath::Cos(Azimuth) * FMath::Cos(Elev)) * Far;
-			Pose.OrthoWidth = 78.f;
+			Pose.Look = IsoTarget;
+			Pose.Eye = IsoTarget + FVector(FMath::Sin(IsoYaw) * FMath::Cos(Elev), FMath::Sin(Elev), FMath::Cos(IsoYaw) * FMath::Cos(Elev)) * Far;
+			Pose.OrthoWidth = IsoWidth;
 		}
 		else
 		{

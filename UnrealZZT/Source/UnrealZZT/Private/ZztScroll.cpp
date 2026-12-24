@@ -91,6 +91,11 @@ void FZztScrollQueue::UpdateWindow(const FString& Title, const TArray<FString>& 
 	OfferWindow(Title, Lines, true);
 }
 
+void FZztScrollQueue::RemoveWindow(const FString& Title)
+{
+	Queue.RemoveAll([&Title](const FZztScroll& S) { return S.Title == Title && S.StatId < 0 && !S.OnSelect; });
+}
+
 void FZztScrollQueue::OfferSelectList(const FString& Title, const TArray<FString>& Entries, TFunction<void(const FString&)> OnPick,
 	const TArray<FString>& Header)
 {

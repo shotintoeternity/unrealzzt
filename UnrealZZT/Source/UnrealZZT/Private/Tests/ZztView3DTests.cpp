@@ -94,6 +94,33 @@ bool FZztFacingMask::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZztIsometricView, "UnrealZZT.View3D.IsometricView", ZZT_TEST_FLAGS)
+bool FZztIsometricView::RunTest(const FString&)
+{
+	FZztCameraRig Rig;
+	Rig.SetMode(EZztViewMode::World);
+	Rig.ToggleIsometric();
+	FZztCameraPose Pose = Rig.Update(0.016f, 30.f, 20.f);
+	TestTrue(TEXT("flat lens"), Pose.bOrthographic);
+	TestEqual(TEXT("default frame"), Pose.OrthoWidth, FZztCameraRig::IsoWidthDefault);
+	TestTrue(TEXT("quarter 0 looks from the south-east"), Pose.Eye.X > Pose.Look.X && Pose.Eye.Z > Pose.Look.Z);
+	TestEqual(TEXT("follows the player"), Pose.Look.X, 30.f, 0.01f);
+	TestFalse(TEXT("the wheel never enters first person"), Rig.Zoom(-5000.f));
+	TestEqual(TEXT("zoom stops at the closest frame"), Rig.IsoWidth, FZztCameraRig::IsoWidthMin);
+	Rig.RotateIsometric(1);
+	for (int32 I = 0; I < 200; ++I)
+	{
+		Pose = Rig.Update(0.05f, 30.f, 20.f);
+	}
+	TestTrue(TEXT("quarter 1 looks from the south-west"), Pose.Eye.X < Pose.Look.X && Pose.Eye.Z > Pose.Look.Z);
+	Rig.RotateIsometric(-2);
+	TestEqual(TEXT("wraps"), Rig.IsoQuarter, 3);
+	// Up in quarter 3 (looking from the north-east) walks west.
+	TestEqual(TEXT("arrows turn with the view"), ZztInput3D::FacingMask(Zzt::MaskUp, Rig.IsoQuarter), Zzt::MaskLeft);
+	return true;
+}
+
 #undef ZZT_TEST_FLAGS
 
 #endif

@@ -50,8 +50,19 @@ public:
 	int32 Facing = 0;
 	bool bGhost = false;
 	FVector GhostAt = FVector(30.f, 0.f, BoardD / 2.f);
-	// The orthographic isometric preset, an extra beside zztmmo's views.
+	// The isometric view, an extra beside zztmmo's views: a diorama camera
+	// at the true isometric elevation that follows the player, turns in
+	// quarter turns and zooms.
 	bool bIsometric = false;
+	// Which quarter the isometric camera looks from: 0 from the south-east,
+	// where north runs up and to the right as isometric maps draw it; each
+	// step a quarter turn on. It is also the compass facing the arrows are
+	// read in, so Up always walks toward the top-right of the screen.
+	int32 IsoQuarter = 0;
+	static constexpr float IsoWidthMin = 14.f;
+	static constexpr float IsoWidthMax = 90.f;
+	static constexpr float IsoWidthDefault = 40.f;
+	float IsoWidth = IsoWidthDefault;
 
 	bool IsFirstPerson() const { return bFirstPerson; }
 	float Distance() const { return Dist; }
@@ -72,6 +83,10 @@ public:
 	void DriftGhost(float DX, float DZ, float DeltaSeconds);
 	void Snap() { bSnapNext = true; }
 	void ToggleIsometric() { bIsometric = !bIsometric; bSnapNext = true; }
+	// A quarter turn of the isometric camera; +1 brings east to where north was.
+	void RotateIsometric(int32 Steps) { IsoQuarter = ((IsoQuarter + Steps) % 4 + 4) % 4; }
+	// The isometric camera's azimuth, eased toward its quarter (radians).
+	float IsoAzimuth() const { return IsoYaw; }
 
 	// Fog that suits the distance, in zztmmo units.
 	void Fog(float& OutNear, float& OutFar) const;
@@ -88,6 +103,8 @@ private:
 	float LookPitch = 0.f;
 	float Blend = 0.f;
 	bool bSnapNext = true;
+	float IsoYaw = PI / 4.f;
+	FVector IsoTarget = FVector(30.f, 0.f, 12.5f);
 };
 
 namespace ZztInput3D

@@ -240,7 +240,20 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	});
 
 	// I: the orthographic isometric preset, an extra beside zztmmo's views.
-	BindPressed(PlayerInputComponent, EKeys::I, [this]() { Rig.ToggleIsometric(); });
+	BindPressed(PlayerInputComponent, EKeys::I, [this]() { Rig.ToggleIsometric(); PushKeymask(); });
+	// The isometric view turns in quarter turns.
+	auto TurnIso = [this](int32 Steps)
+	{
+		if (Rig.bIsometric && Rig.Mode == EZztViewMode::World && !PromptHasKeys())
+		{
+			Rig.RotateIsometric(Steps);
+			PushKeymask();
+		}
+	};
+	BindPressed(PlayerInputComponent, EKeys::LeftBracket, [TurnIso]() { TurnIso(-1); });
+	BindPressed(PlayerInputComponent, EKeys::RightBracket, [TurnIso]() { TurnIso(1); });
+	BindPressed(PlayerInputComponent, EKeys::Comma, [TurnIso]() { TurnIso(-1); });
+	BindPressed(PlayerInputComponent, EKeys::Period, [TurnIso]() { TurnIso(1); });
 
 	// The command keys (zztmmo keys.ts COMMAND_ACTIONS): T torch, P pause,
 	// B sound, H help, Q quit. The server answers each.
@@ -474,6 +487,10 @@ void AZztPawn::PushKeymask(bool bResend)
 		if (AtEyeLevel())
 		{
 			Mask = ZztInput3D::FacingMask(Mask, Rig.Facing);
+		}
+		else if (Rig.bIsometric && Rig.Mode == EZztViewMode::World)
+		{
+			Mask = ZztInput3D::FacingMask(Mask, Rig.IsoQuarter);
 		}
 	}
 	Mode->GetConnection()->SendKeymask(Mask, bResend);

@@ -1040,6 +1040,7 @@ void AZztGameMode::PollDream()
 		if (Job.Status == TEXT("complete") && !Job.World.IsEmpty())
 		{
 			DreamJob.Reset();
+			Scrolls.RemoveWindow(TEXT("Dreaming a world"));
 			if (!bOnTitle)
 			{
 				return;
@@ -1075,6 +1076,7 @@ void AZztGameMode::PollDream()
 
 void AZztGameMode::DreamFailed(const FString& Message, const FString& JobId, bool bRetryable, const FString& FailedBoard)
 {
+	Scrolls.RemoveWindow(TEXT("Dreaming a world"));
 	// handleDreamFailure: a job with resume state offers to repaint its board.
 	if (bRetryable && !JobId.IsEmpty())
 	{
