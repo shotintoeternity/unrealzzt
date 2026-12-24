@@ -376,7 +376,9 @@ void AZztView3D::Build()
 				return false;
 			}
 			const uint8 E = Model.CellAt(X, Y).Element;
-			return E >= Zzt::TextBlue && E <= Zzt::TextWhite && Shapes[Y * Cols + X].Kind == EZztCellKind::Sprite;
+			// A sign's letters and the coloured spaces that pad them.
+			const EZztCellKind K = Shapes[Y * Cols + X].Kind;
+			return E >= Zzt::TextBlue && E <= Zzt::TextWhite && (K == EZztCellKind::Sprite || K == EZztCellKind::Floor || K == EZztCellKind::Empty);
 		};
 		PlaqueHeight.Init(-1.f, Cols * Rows);
 		TArray<int32> Patch;
@@ -458,6 +460,17 @@ void AZztView3D::Build()
 			{
 				Solid.Quad({FVector(X0, At, Z0), FVector(X1, At, Z0), FVector(X1, At, Z1), FVector(X0, At, Z1)}, Glyph, F, B, true, ShadeTop);
 			};
+
+			// Only ZZT's text elements (E_TEXT_BLUE..E_TEXT_WHITE, GAMEVARS.PAS)
+			// make plaques: lettering, never a creature or an item, whatever
+			// the world puts in a row.
+			if (bFlatText && PlaqueHeight.IsValidIndex(Y * Cols + X) && PlaqueHeight[Y * Cols + X] >= 0.f)
+			{
+				// A cell of a sign's plaque, painted on its own background a
+				// hair above whatever the plaque rests on.
+				FloorQuad(S.Glyph, Fg, Bg, PlaqueHeight[Y * Cols + X] * TileDepth + SignLift);
+				continue;
+			}
 
 			switch (S.Kind)
 			{
@@ -561,16 +574,6 @@ void AZztView3D::Build()
 			}
 			case EZztCellKind::Sprite:
 			{
-				// Only ZZT's text elements (E_TEXT_BLUE..E_TEXT_WHITE,
-				// GAMEVARS.PAS) lie down: lettering, never a creature or an
-				// item, whatever the world puts in a row.
-				if (bFlatText && PlaqueHeight.IsValidIndex(Y * Cols + X) && PlaqueHeight[Y * Cols + X] >= 0.f)
-				{
-					// A letter of a sign, painted on its plaque on its own
-					// background, a hair above whatever it rests on.
-					FloorQuad(S.Glyph, Fg, Bg, PlaqueHeight[Y * Cols + X] * TileDepth + SignLift);
-					break;
-				}
 				FloorQuad(FloorDot, FloorDotFg, FloorBg);
 				if (X == HiddenX && Y == HiddenY)
 				{
