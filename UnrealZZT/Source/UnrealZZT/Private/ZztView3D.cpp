@@ -141,7 +141,7 @@ void AZztView3D::FQuads::Quad(const FVector (&Points)[4], uint8 Glyph, const FVe
 		UV1.Add(FVector2D(FgLin.X, FgLin.Y));
 		UV2.Add(FVector2D(FgLin.Z, BgLin.X));
 		UV3.Add(FVector2D(BgLin.Y, BgLin.Z));
-		Colors.Add(FLinearColor(0.f, bOpaque ? 1.f : 0.f, 0.f, 1.f));
+		Colors.Add(FLinearColor(Glow, bOpaque ? 1.f : 0.f, 0.f, 1.f));
 		Normals.Add(Normal);
 		Tangents.Add(FProcMeshTangent(Tangent, false));
 	}
@@ -358,6 +358,7 @@ void AZztView3D::Build()
 	Solid.bLit = bPhotoreal;
 	Surroundings(Solid);
 	Cards.Reset();
+	FogCells = 0;
 
 	for (int32 Y = 0; Y < Rows; ++Y)
 	{
@@ -365,6 +366,13 @@ void AZztView3D::Build()
 		{
 			const FZztCellShape& S = Shapes[Y * Cols + X];
 			const FZztCell& Cell = Model.CellAt(X, Y);
+			// The things that give off light in the lit look.
+			const bool bGlows = Cell.Element == Zzt::Energizer || Cell.Element == Zzt::Passage || Cell.Element == Zzt::Torch;
+			Solid.Glow = bGlows ? 1.f : 0.f;
+			if (S.Kind == EZztCellKind::Fog)
+			{
+				++FogCells;
+			}
 			const RGB Fg = PaletteRgb(S.Fg);
 			const RGB Bg = PaletteRgb(S.Bg);
 			const float X0 = X;
@@ -492,6 +500,7 @@ void AZztView3D::Build()
 				Card.Fg = Fg;
 				Card.Bg = Bg;
 				Card.bOpaque = S.bOpaqueBg;
+				Card.Glow = Solid.Glow;
 				const FVector* Tint = Tints.Find(Y * Cols + X);
 				if (Tint && Cell.Ch == CharPlayer && Cell.Color == ColorPlayer)
 				{
@@ -504,6 +513,7 @@ void AZztView3D::Build()
 		}
 	}
 
+	Solid.Glow = 0.f;
 	Mesh->CreateMeshSection_LinearColor(0, Solid.Positions, Solid.Triangles, Solid.Normals, Solid.UV0, Solid.UV1, Solid.UV2, Solid.UV3,
 		Solid.Colors, Solid.Tangents, false);
 	if (UMaterialInstanceDynamic* Face = FaceMaterial())
@@ -538,6 +548,7 @@ void AZztView3D::BuildCards()
 			// Quad maps from zztmmo units, so hand it the unit position back.
 			Points[I] = FVector(World.X / UnitCm, World.Z / UnitCm, World.Y / UnitCm);
 		}
+		CardQuads.Glow = Card.Glow;
 		CardQuads.Quad(Points, Card.Glyph, Card.Fg, Card.Bg, Card.bOpaque, ShadeTop);
 	}
 	if (CardQuads.Positions.Num() == 0)

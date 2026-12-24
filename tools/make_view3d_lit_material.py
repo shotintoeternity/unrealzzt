@@ -10,9 +10,11 @@ unshaded: the light does the shading here), the background's opacity in
 vertex color G. What changes is that the board is now a lit object:
 
 * base color is the EGA color, scaled by Albedo so white is not a perfect mirror
-  of the light;
+  of the light, and never below MinAlbedo, so black floors take shadows;
 * the glyph's ink is glossy enamel (InkRoughness) on a satin ground
   (GroundRoughness), and glows faintly (InkGlow), as phosphor would;
+* a tile whose vertex color R is set is a light source (energizers, passages,
+  torches) and shines in its own colors (SourceGlow);
 * the ink is embossed: a normal is made from the atlas itself, sampling the
   neighbouring texels left, right, up and down, so every character stands up
   off its tile and catches the light along its edges (Emboss).
@@ -104,7 +106,12 @@ link(atlas, "A", color, "Alpha")
 albedo = node(unreal.MaterialExpressionMultiply)
 link(color, "", albedo, "A")
 link(scalar("Albedo", 0.82), "", albedo, "B")
-mel.connect_material_property(albedo, "", unreal.MaterialProperty.MP_BASE_COLOR)
+# EGA black would be a perfect absorber that no shadow can darken, so the lit
+# look gives it the albedo of dark slate.
+floor = node(unreal.MaterialExpressionMax)
+link(albedo, "", floor, "A")
+link(scalar("MinAlbedo", 0.035), "", floor, "B")
+mel.connect_material_property(floor, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
 rough = node(unreal.MaterialExpressionLinearInterpolate)
 link(scalar("GroundRoughness", 0.5), "", rough, "A")
@@ -112,13 +119,23 @@ link(scalar("InkRoughness", 0.16), "", rough, "B")
 link(atlas, "A", rough, "Alpha")
 mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
+# Emissive: the ink's faint phosphor glow, plus the whole tile shining where
+# the vertex is marked as a light source (vertex color R: energizers,
+# passages, torches): color * (ink * InkGlow + mark * SourceGlow).
+vcolor = node(unreal.MaterialExpressionVertexColor)
+ink_glow = node(unreal.MaterialExpressionMultiply)
+link(atlas, "A", ink_glow, "A")
+link(scalar("InkGlow", 0.35), "", ink_glow, "B")
+source_glow = node(unreal.MaterialExpressionMultiply)
+link(vcolor, "R", source_glow, "A")
+link(scalar("SourceGlow", 2.5), "", source_glow, "B")
+glow_sum = node(unreal.MaterialExpressionAdd)
+link(ink_glow, "", glow_sum, "A")
+link(source_glow, "", glow_sum, "B")
 glow = node(unreal.MaterialExpressionMultiply)
-link(fg, "", glow, "A")
-link(atlas, "A", glow, "B")
-glow2 = node(unreal.MaterialExpressionMultiply)
-link(glow, "", glow2, "A")
-link(scalar("InkGlow", 0.35), "", glow2, "B")
-mel.connect_material_property(glow2, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+link(color, "", glow, "A")
+link(glow_sum, "", glow, "B")
+mel.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
 # The emboss: slope of the ink across one texel each way.
 left = atlas_at(-1, 0)

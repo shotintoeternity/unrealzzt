@@ -143,6 +143,11 @@ private:
 	TObjectPtr<class ASkyAtmosphere> Atmosphere;
 	UPROPERTY()
 	TObjectPtr<class AExponentialHeightFog> HeightFog;
+	// The light the player carries in a dark room: a glimmer without a
+	// torch, the torch's warm circle while one burns.
+	UPROPERTY()
+	TObjectPtr<class APointLight> Lantern;
+	void UpdateDarkness();
 	bool bPhotoreal = false;
 	void ApplyPhotoreal(bool bOn);
 	bool bOnTitle = false;

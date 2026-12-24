@@ -56,6 +56,8 @@ public:
 	// Returns whether the look is available (the material exists).
 	bool SetPhotoreal(bool bOn);
 	bool IsPhotoreal() const { return bPhotoreal; }
+	// A dark room: the board shows squares the player cannot see.
+	bool IsDark() const { return FogCells > 0; }
 
 	const FZztBoardModel& GetModel() const { return Model; }
 
@@ -84,6 +86,9 @@ private:
 		// Lit by the scene (the photoreal look): faces carry their true
 		// colors and a normal, and the light does the shading.
 		bool bLit = false;
+		// How strongly the next faces glow in the lit look (vertex color R):
+		// energizers, passages and torches give off light.
+		float Glow = 0.f;
 
 		void Reset();
 		// Four corners in top-left, top-right, bottom-right, bottom-left order
@@ -101,6 +106,7 @@ private:
 		FVector Fg;
 		FVector Bg;
 		bool bOpaque = false;
+		float Glow = 0.f;
 	};
 
 	void Build();
@@ -138,4 +144,5 @@ private:
 	int32 HiddenX = -1;
 	int32 HiddenY = -1;
 	bool bDirty = true;
+	int32 FogCells = 0;
 };

@@ -3,6 +3,8 @@
 #include "Engine/Engine.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/PointLight.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/SkyLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/DirectionalLightComponent.h"
@@ -232,6 +234,63 @@ void AZztGameMode::ApplyPhotoreal(bool bOn)
 		// Temporal super resolution smooths the lit edges; the flat look keeps
 		// every glyph texel sharp.
 		AA->Set(bOn ? 4 : 0, ECVF_SetByCode);
+	}
+}
+
+void AZztGameMode::UpdateDarkness()
+{
+	if (!bPhotoreal || !Sun || !View)
+	{
+		if (Lantern)
+		{
+			Lantern->GetLightComponent()->SetVisibility(false);
+		}
+		return;
+	}
+	// A dark room (ZZT's dark board: squares the player cannot see) puts the
+	// sun and sky out, and the player's own light takes over.
+	const bool bDark = !bOnTitle && View->IsDark();
+	if (ULightComponent* L = Sun->GetLightComponent())
+	{
+		L->SetIntensity(bDark ? 0.02f : 3.6f);
+	}
+	if (Sky)
+	{
+		Sky->GetLightComponent()->SetIntensity(bDark ? 0.04f : 1.2f);
+	}
+	const bool bHaveSquare = Connection && Connection->GetMyX() > 0;
+	if (!bDark || !bHaveSquare)
+	{
+		if (Lantern)
+		{
+			Lantern->GetLightComponent()->SetVisibility(false);
+		}
+		return;
+	}
+	if (!Lantern)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Lantern = GetWorld()->SpawnActor<APointLight>(APointLight::StaticClass(), FTransform::Identity, Params);
+		if (UPointLightComponent* P = Cast<UPointLightComponent>(Lantern->GetLightComponent()))
+		{
+			P->SetMobility(EComponentMobility::Movable);
+			P->SetIntensityUnits(ELightUnits::Candelas);
+			P->SetLightColor(FLinearColor(1.f, 0.72f, 0.42f));
+			P->SetCastShadows(true);
+		}
+	}
+	// ZZT's torch shows the squares within (dx^2 + (2 dy)^2) < 50 of the
+	// player: about seven columns across the board. Without one only the
+	// player's own square shows, so the glimmer reaches little further.
+	const bool bTorch = bHaveHud && LastHud.TorchTicks > 0;
+	const FVector At = AZztView3D::ToUnreal(Connection->GetMyX() - 0.5f, 1.2f, (Connection->GetMyY() - 0.5f) * AZztView3D::TileDepth);
+	Lantern->SetActorLocation(At);
+	if (UPointLightComponent* P = Cast<UPointLightComponent>(Lantern->GetLightComponent()))
+	{
+		P->SetVisibility(true);
+		P->SetIntensity(bTorch ? 45.f : 3.f);
+		P->SetAttenuationRadius(bTorch ? 800.f : 180.f);
 	}
 }
 
@@ -1249,6 +1308,7 @@ void AZztGameMode::FrameTick()
 	{
 		Title->Pump();
 	}
+	UpdateDarkness();
 	if (!DreamJob.IsEmpty() && !bDreamPollInFlight && GetWorld()->GetRealTimeSeconds() >= NextDreamPoll)
 	{
 		PollDream();
