@@ -1,12 +1,14 @@
 #include "ZztConnection.h"
 
+#include "GenericPlatform/GenericPlatformHttp.h"
+
 #include "IWebSocket.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Modules/ModuleManager.h"
 #include "WebSocketsModule.h"
 
-void UZztConnection::Connect(const FString& PlayerName)
+FString UZztConnection::ServerUrl() const
 {
 	FString Url = DefaultServerUrl;
 	FString FromCommandLine;
@@ -17,9 +19,69 @@ void UZztConnection::Connect(const FString& PlayerName)
 	if (!Url.StartsWith(TEXT("ws://")) && !Url.StartsWith(TEXT("wss://")))
 	{
 		// An unquoted URL in an ini file is cut at its "//", leaving "ws:".
-		OnStatus.Broadcast(FString::Printf(TEXT("server address '%s' is not a ws:// URL; using the default"), *Url));
 		Url = TEXT("ws://127.0.0.1:8080/ws?world=TOWN");
 	}
+	return Url;
+}
+
+FString UZztConnection::HttpBase() const
+{
+	const FString Url = ServerUrl();
+	const bool bSecure = Url.StartsWith(TEXT("wss://"));
+	FString Rest = Url.Mid(bSecure ? 6 : 5);
+	int32 Slash;
+	if (Rest.FindChar(TEXT('/'), Slash))
+	{
+		Rest.LeftInline(Slash);
+	}
+	int32 Query;
+	if (Rest.FindChar(TEXT('?'), Query))
+	{
+		Rest.LeftInline(Query);
+	}
+	return (bSecure ? TEXT("https://") : TEXT("http://")) + Rest;
+}
+
+FString UZztConnection::UrlWorld() const
+{
+	const FString Url = ServerUrl();
+	const int32 At = Url.Find(TEXT("world="));
+	if (At == INDEX_NONE)
+	{
+		return TEXT("TOWN");
+	}
+	FString World = Url.Mid(At + 6);
+	int32 Amp;
+	if (World.FindChar(TEXT('&'), Amp))
+	{
+		World.LeftInline(Amp);
+	}
+	return World.IsEmpty() ? TEXT("TOWN") : World;
+}
+
+void UZztConnection::Connect(const FString& PlayerName, const FString& World)
+{
+	FString Url = ServerUrl();
+	if (!World.IsEmpty())
+	{
+		// Each world is its own room on the server, reached by ?world=.
+		const FString Encoded = FGenericPlatformHttp::UrlEncode(World);
+		const int32 At = Url.Find(TEXT("world="));
+		if (At == INDEX_NONE)
+		{
+			Url += (Url.Contains(TEXT("?")) ? TEXT("&world=") : TEXT("?world=")) + Encoded;
+		}
+		else
+		{
+			int32 End = Url.Find(TEXT("&"), ESearchCase::CaseSensitive, ESearchDir::FromStart, At);
+			if (End == INDEX_NONE)
+			{
+				End = Url.Len();
+			}
+			Url = Url.Left(At + 6) + Encoded + Url.Mid(End);
+		}
+	}
+	PendingWorld = World;
 
 	FWebSocketsModule& Module = FModuleManager::LoadModuleChecked<FWebSocketsModule>(TEXT("WebSockets"));
 	Socket = Module.CreateWebSocket(Url, TEXT(""));
@@ -154,16 +216,32 @@ void UZztConnection::SendSaveFilename(const FString& Name)
 	}
 }
 
+bool UZztConnection::SendHighScoreName(const FString& Name)
+{
+	if (!IsConnected() || PlayerId == 0)
+	{
+		return false;
+	}
+	Socket->Send(ZztProtocol::HighScoreNameMessage(PlayerId, Name));
+	return true;
+}
+
 void UZztConnection::Rejoin()
 {
 	const FString Name = PendingName;
+	const FString World = PendingWorld;
+	Reset();
+	Connect(Name, World);
+}
+
+void UZztConnection::Reset()
+{
 	Close();
 	PlayerId = 0;
 	MyStatId = -1;
 	MyX = 0;
 	MyY = 0;
 	LastKeymask = 0;
-	Connect(Name);
 }
 
 bool UZztConnection::IsConnected() const

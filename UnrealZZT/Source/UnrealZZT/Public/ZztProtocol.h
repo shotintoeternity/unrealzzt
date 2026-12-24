@@ -239,6 +239,7 @@ namespace ZztProtocol
 
 	// The answer to a savePrompt: the file name, without .SAV.
 	FString SaveFilenameMessage(int64 PlayerId, const FString& Name);
+	FString HighScoreNameMessage(int64 PlayerId, const FString& Name);
 
 	// The command bytes that are not letters (zztmmo keys.ts).
 	constexpr uint8 KeyEnter = 13;

@@ -1,5 +1,7 @@
 #include "ZztHud.h"
 
+#include "ZztTitle.h"
+
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
@@ -36,8 +38,35 @@ void AZztHud::DrawHUD()
 
 	const FZztCameraRig& Rig = Pawn->GetRig();
 	const bool bInWorld = Rig.Mode == EZztViewMode::World;
+	AZztGameMode* MutableMode = const_cast<AZztGameMode*>(Mode);
+	MutableMode->FrameTick();
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	const bool bBlinkOn = FMath::Fmod(Now, 0.5) < 0.25; // PAUSE_BLINK_MS, 250
 
 	Screen.Clear();
+	if (Mode->IsOnTitle())
+	{
+		// showTitle: board 0, animated by the server, behind the monitor sidebar.
+		const UZztTitle* TitleScreen = Mode->GetTitle();
+		for (int32 Y = 0; Y < FZztTextScreen::Rows; ++Y)
+		{
+			for (int32 X = 0; X < FZztTextScreen::BoardCols; ++X)
+			{
+				Screen.Set(X, Y, TitleScreen->ChAt(X, Y), TitleScreen->ColorAt(X, Y));
+			}
+		}
+		Screen.DrawTitleSidebar(TitleScreen->GetWorld(), TitleScreen->Occupancy, TitleScreen->EditorOccupancy);
+	}
+	else
+	{
+		DrawPlay(Mode, Pawn, View, Rig, bInWorld, bBlinkOn);
+	}
+	DrawWindows(Mode, bBlinkOn);
+	DrawCells(Mode, Atlas);
+}
+
+void AZztHud::DrawPlay(const AZztGameMode* Mode, const AZztPawn* Pawn, AZztView3D* View, const FZztCameraRig& Rig, bool bInWorld, bool bBlinkOn)
+{
 	if (!bInWorld)
 	{
 		// The classic view is the text screen itself: the board as ZZT drew it.
@@ -104,8 +133,6 @@ void AZztHud::DrawHUD()
 		Screen.UpdateSidebar(*Hud);
 	}
 	Screen.DrawView3DRows(bInWorld, Pawn->AtEyeLevel(), Rig.Facing);
-	const double Now = GetWorld()->GetRealTimeSeconds();
-	const bool bBlinkOn = FMath::Fmod(Now, 0.5) < 0.25; // PAUSE_BLINK_MS, 250
 	if (Mode->IsPaused())
 	{
 		// GAME.PAS:1518-1533: the label is written every frame; it is the
@@ -124,6 +151,18 @@ void AZztHud::DrawHUD()
 			}
 		}
 	}
+	// main.ts paintOverlay: the newest chat line on the board's bottom row.
+	const FString ChatLine = Mode->GetChatLine();
+	if (!ChatLine.IsEmpty())
+	{
+		FString Row = ChatLine.Left(FZztTextScreen::BoardCols);
+		Row += FString::ChrN(FZztTextScreen::BoardCols - Row.Len(), TEXT(' '));
+		Screen.Write(0, 24, 0x1E, Row);
+	}
+}
+
+void AZztHud::DrawWindows(const AZztGameMode* Mode, bool bBlinkOn)
+{
 	if (const FZztScroll* Scroll = Mode->GetScrolls().Current())
 	{
 		// modal.ts resolveTitle: once the cursor has moved onto a hyperlink,
@@ -138,14 +177,6 @@ void AZztHud::DrawHUD()
 			Title.AppendChar(static_cast<TCHAR>(0xAF));
 		}
 		Screen.DrawTextWindow(Title, Scroll->RawLines, Scroll->Cursor + 1, Scroll->bViewingFile);
-	}
-	// main.ts paintOverlay: the newest chat line on the board's bottom row.
-	const FString ChatLine = Mode->GetChatLine();
-	if (!ChatLine.IsEmpty())
-	{
-		FString Row = ChatLine.Left(FZztTextScreen::BoardCols);
-		Row += FString::ChrN(FZztTextScreen::BoardCols - Row.Len(), TEXT(' '));
-		Screen.Write(0, 24, 0x1E, Row);
 	}
 	switch (Mode->GetPrompt())
 	{
@@ -164,7 +195,10 @@ void AZztHud::DrawHUD()
 	default:
 		break;
 	}
+}
 
+void AZztHud::DrawCells(const AZztGameMode* Mode, UTexture2D* Atlas)
+{
 	FTextureResource* AtlasResource = Atlas->GetResource();
 	if (!AtlasResource)
 	{

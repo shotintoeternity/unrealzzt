@@ -12,6 +12,9 @@
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "ZztPawn.h"
+#include "ZztTitle.h"
+#include "GenericPlatform/GenericPlatformHttp.h"
+#include "Kismet/KismetSystemLibrary.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogZzt, Log, All);
 
@@ -34,7 +37,20 @@ void AZztGameMode::StartPlay()
 	Connection = NewObject<UZztConnection>(this);
 	Connection->OnFrame.AddUObject(this, &AZztGameMode::HandleFrame);
 	Connection->OnStatus.AddUObject(this, &AZztGameMode::HandleStatus);
-	Connection->Connect(TEXT("Unreal"));
+
+	// main.ts opens on the title screen of the world the address names; -ZztPlay
+	// skips straight into it.
+	Title = NewObject<UZztTitle>(this);
+	Title->Init(Connection->HttpBase());
+	if (FParse::Param(FCommandLine::Get(), TEXT("ZztPlay")))
+	{
+		Title->Show(Connection->UrlWorld());
+		PlayWorld();
+	}
+	else
+	{
+		ShowTitle(Connection->UrlWorld());
+	}
 
 	// The PC speaker, playing for the whole session.
 	Speaker = MakeShared<FZztSpeaker, ESPMode::ThreadSafe>(48000);
@@ -326,15 +342,37 @@ void AZztGameMode::HandleEvent(const FZztProtocolEvent& Event)
 	}
 	else if (Event.Type == TEXT("quit"))
 	{
-		// The room has dropped this player. With no title screen yet, join
-		// again rather than sit on a board that is gone.
-		Scrolls.Clear();
-		Prompt = EZztPrompt::None;
-		bPaused = false;
-		LastBoardId = -1;
-		if (Connection)
+		// The room has already dropped us and the score did not place:
+		// straight back to the title, as GameTitleLoop does when GamePlayLoop
+		// returns.
+		LeaveToTitle();
+	}
+	else if (Event.Type == TEXT("highScoreEntry"))
+	{
+		// The score placed: the list with "-- You! --" in the new slot, then
+		// PopupPromptString asks for a name (game.go:1892-1908).
+		if (Event.Lines.Num() > 0)
 		{
-			Connection->Rejoin();
+			Scrolls.OfferWindow(Event.Title.IsEmpty() ? TEXT("New high score") : Event.Title, Event.Lines, true);
+			AfterWindows = [this]() { OpenHighScoreName(); };
+		}
+		else
+		{
+			OpenHighScoreName();
+		}
+	}
+	else if (Event.Type == TEXT("highScores"))
+	{
+		// The finished list, after the name was recorded. Closing it ends the game.
+		HighScoreGiveUpAt = 0.0;
+		if (Event.Lines.Num() > 0)
+		{
+			Scrolls.OfferWindow(Event.Title.IsEmpty() ? TEXT("High scores") : Event.Title, Event.Lines, true);
+			AfterWindows = [this]() { LeaveToTitle(); };
+		}
+		else
+		{
+			LeaveToTitle();
 		}
 	}
 }
@@ -671,6 +709,7 @@ void AZztGameMode::ScrollChoose()
 	if (Scrolls.IsOpen())
 	{
 		SendReply(Scrolls.Choose());
+		RunAfterWindows();
 	}
 }
 
@@ -679,7 +718,221 @@ void AZztGameMode::ScrollCancel()
 	if (Scrolls.IsOpen())
 	{
 		SendReply(Scrolls.Cancel());
+		RunAfterWindows();
 	}
+}
+
+void AZztGameMode::RunAfterWindows()
+{
+	if (!Scrolls.IsOpen() && AfterWindows)
+	{
+		TFunction<void()> Next = MoveTemp(AfterWindows);
+		AfterWindows = nullptr;
+		Next();
+	}
+}
+
+void AZztGameMode::OpenHighScoreName()
+{
+	// ZZT-QUIRK: Escape leaves the name empty and the entry is still
+	// recorded (GAME.PAS PopupPromptString clears the buffer up front).
+	OpenPopupEntry(TEXT("Congratulations!  Enter your name:"), [this](const FString* Name)
+	{
+		if (!Connection || !Connection->SendHighScoreName(Name ? *Name : FString()))
+		{
+			LeaveToTitle();
+			return;
+		}
+		// The room is already left, so nothing else will move this screen:
+		// if the finished list never comes, go back to the title anyway.
+		HighScoreGiveUpAt = GetWorld()->GetRealTimeSeconds() + 3.0;
+	});
+}
+
+void AZztGameMode::ShowTitle(const FString& World)
+{
+	bOnTitle = true;
+	Title->Show(World);
+}
+
+void AZztGameMode::PlayWorld()
+{
+	// startPlay: P is the only thing that joins the chosen world's room.
+	bOnTitle = false;
+	Scrolls.Clear();
+	Prompt = EZztPrompt::None;
+	AfterWindows = nullptr;
+	Title->Stop();
+	bPaused = false;
+	bHaveHud = false;
+	LastBoardId = -1;
+	Roster.Reset();
+	Connection->Reset();
+	Connection->Connect(TEXT("Unreal"), Title->GetWorld());
+}
+
+void AZztGameMode::LeaveToTitle()
+{
+	// leaveToTitle: the run is over; chat and hints belong to it.
+	Connection->Reset();
+	Scrolls.Clear();
+	Prompt = EZztPrompt::None;
+	AfterWindows = nullptr;
+	HighScoreGiveUpAt = 0.0;
+	bPaused = false;
+	bHaveHud = false;
+	LastBoardId = -1;
+	Roster.Reset();
+	ChatHistory.Reset();
+	ChatEntries.Reset();
+	ChatLineUntil = 0.0;
+	HintLineUntil = 0.0;
+	ShowTitle(Title->GetWorld());
+}
+
+void AZztGameMode::ShowWorlds()
+{
+	Title->FetchWorlds([this](bool bOk, const TArray<FZztWorldEntry>& Worlds)
+	{
+		if (!bOnTitle)
+		{
+			return;
+		}
+		if (!bOk)
+		{
+			Scrolls.OfferWindow(TEXT("ZZT Worlds"), {FString(), TEXT("  The server did not answer."), FString()}, true);
+			return;
+		}
+		if (Worlds.Num() == 0)
+		{
+			Scrolls.OfferWindow(TEXT("ZZT Worlds"), {FString(), TEXT("  There are no ZZT worlds."), FString()}, true);
+			return;
+		}
+		// modal.ts worldSearchLines: a title row with the .ZZT file it is,
+		// then a by-line, then who is in it.
+		auto Fit = [](const FString& Text, int32 Width)
+		{
+			if (Text.Len() <= Width)
+			{
+				return Text;
+			}
+			FString Cut = Text.Left(FMath::Max(0, Width - 1));
+			Cut.AppendChar(static_cast<TCHAR>(0x1A));
+			return Cut;
+		};
+		TArray<FString> Lines = {TEXT("$Choose a world, then press ENTER"), FString()};
+		for (int32 I = 0; I < Worlds.Num(); ++I)
+		{
+			const FZztWorldEntry& E = Worlds[I];
+			const FString File = FString::Printf(TEXT(" (%s.ZZT)"), *E.World);
+			const int32 Room = FMath::Max(14, 38 - 2 - File.Len());
+			Lines.Add(FString::Printf(TEXT("!%s;%s"), *E.World, *Fit(TEXT("  ") + Fit(E.Title, Room) + File, 38)));
+			const FString Played = E.PlayCount > 0 ? FString::Printf(TEXT("  %d plays"), E.PlayCount) : FString();
+			Lines.Add(Fit(FString::Printf(TEXT("  by %s  %s%s"), *E.Author, E.Created.IsEmpty() ? TEXT("????") : *E.Created, *Played), 42));
+			TArray<FString> Parts;
+			if (E.Players > 0)
+			{
+				Parts.Add(FString::Printf(TEXT("%d %s currently online"), E.Players, E.Players == 1 ? TEXT("player") : TEXT("players")));
+			}
+			if (E.Editors > 0)
+			{
+				Parts.Add(FString::Printf(TEXT("%d %s"), E.Editors, E.Editors == 1 ? TEXT("editor") : TEXT("editors")));
+			}
+			if (Parts.Num() > 0)
+			{
+				Lines.Add(Fit(TEXT("   (") + FString::Join(Parts, TEXT(", ")) + TEXT(")"), 42));
+			}
+		}
+		// enterWorld: picking a world shows its title board; P plays it.
+		Scrolls.OfferLines(TEXT("Choose a World"), Lines, 2, [this](const FString& World)
+		{
+			if (bOnTitle)
+			{
+				ShowTitle(World);
+			}
+		});
+	});
+}
+
+void AZztGameMode::OpenFetchedWindow(const FString& Path, const FString& FallbackTitle)
+{
+	Title->FetchLines(Path, [this, FallbackTitle](bool bOk, const FString& WindowTitle, const TArray<FString>& Lines)
+	{
+		if (!bOnTitle)
+		{
+			return;
+		}
+		if (!bOk)
+		{
+			// openUnavailable.
+			Scrolls.OfferWindow(FallbackTitle, {FString(), TEXT("  Not available on this server."), FString()}, true);
+			return;
+		}
+		Scrolls.OfferWindow(WindowTitle.IsEmpty() ? FallbackTitle : WindowTitle, Lines, true);
+	});
+}
+
+void AZztGameMode::FrameTick()
+{
+	if (bOnTitle)
+	{
+		Title->Pump();
+	}
+	if (HighScoreGiveUpAt > 0.0 && GetWorld()->GetRealTimeSeconds() >= HighScoreGiveUpAt)
+	{
+		LeaveToTitle();
+	}
+}
+
+bool AZztGameMode::TitleKey(const FKey& Key)
+{
+	if (!bOnTitle || Prompt != EZztPrompt::None || Scrolls.IsOpen())
+	{
+		return false;
+	}
+	const FString Enc = FGenericPlatformHttp::UrlEncode(Title->GetWorld());
+	if (Key == EKeys::P)
+	{
+		PlayWorld();
+	}
+	else if (Key == EKeys::W)
+	{
+		ShowWorlds();
+	}
+	else if (Key == EKeys::A)
+	{
+		OpenFetchedWindow(TEXT("/api/help?file=ABOUT.HLP&title=ABOUT.HLP"), TEXT("About ZZT..."));
+	}
+	else if (Key == EKeys::H)
+	{
+		OpenFetchedWindow(TEXT("/api/highscores?world=") + Enc, TEXT("High scores for ") + Title->GetWorld());
+	}
+	else if (Key == EKeys::F)
+	{
+		OpenFetchedWindow(TEXT("/api/help?file=BETA.HLP&title=BETA.HLP"), TEXT("ZZTMMO Beta"));
+	}
+	else if (Key == EKeys::Q || Key == EKeys::Escape)
+	{
+		// KEY_ESCAPE and Q share the quit prompt, exactly as in play mode.
+		OpenYesNo(TEXT("Quit ZZT? "), [this](bool bYes)
+		{
+			if (bYes)
+			{
+				UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			}
+		});
+	}
+	else if (Key == EKeys::R || Key == EKeys::D || Key == EKeys::E || Key == EKeys::C || Key == EKeys::G)
+	{
+		// Restore, dream, the editor, colour and sign-in are the browser's for now.
+		Scrolls.OfferWindow(TEXT("ZZTMMO"), {FString(), TEXT("  That one is in the browser version"), TEXT("  for now."), FString()}, true);
+	}
+	else
+	{
+		return false;
+	}
+	TakenFrame = GFrameCounter;
+	return true;
 }
 
 void AZztGameMode::SendReply(const FZztScrollReply& Reply)

@@ -63,6 +63,10 @@ public:
 	void OfferSelectList(const FString& Title, const TArray<FString>& Entries, TFunction<void(const FString&)> OnPick,
 		const TArray<FString>& Header = TArray<FString>());
 
+	// A picker from ready-made window lines (markup included), the cursor on
+	// line Cursor; Enter on a "!label;" line calls OnPick with the label.
+	void OfferLines(const FString& Title, const TArray<FString>& Lines, int32 Cursor, TFunction<void(const FString&)> OnPick);
+
 	bool IsOpen() const { return Queue.Num() > 0; }
 	const FZztScroll* Current() const { return Queue.Num() > 0 ? &Queue[0] : nullptr; }
 

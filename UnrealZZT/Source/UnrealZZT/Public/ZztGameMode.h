@@ -36,6 +36,19 @@ public:
 
 	AZztView3D* GetView() const { return View; }
 
+	// The title screen (title.ts), shown until P joins the chosen world and
+	// again whenever the room lets this player go.
+	bool IsOnTitle() const { return bOnTitle; }
+	class UZztTitle* GetTitle() const { return Title; }
+	// GameTitleLoop's menu keys. Returns whether the key was the title's.
+	bool TitleKey(const FKey& Key);
+	void ShowTitle(const FString& World);
+	void PlayWorld();
+	void LeaveToTitle();
+	void ShowWorlds();
+	// Once a frame, from the HUD: the title's stream and the timers.
+	void FrameTick();
+
 	// The player's latest sidebar numbers, once a frame has carried them.
 	const FZztHud* GetHud() const { return bHaveHud ? &LastHud : nullptr; }
 
@@ -100,6 +113,17 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UZztConnection> Connection;
+
+	UPROPERTY()
+	TObjectPtr<class UZztTitle> Title;
+	bool bOnTitle = false;
+	// Runs once the last open window closes: the high-score chain opens its
+	// next step, or a finished game returns to the title.
+	TFunction<void()> AfterWindows;
+	void RunAfterWindows();
+	void OpenHighScoreName();
+	double HighScoreGiveUpAt = 0.0;
+	void OpenFetchedWindow(const FString& Path, const FString& FallbackTitle);
 
 	UPROPERTY()
 	TObjectPtr<class UZztSoundWave> SpeakerWave;

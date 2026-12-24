@@ -180,7 +180,10 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	{
 		if (AZztGameMode* M = GetMode())
 		{
-			M->PromptKey(Key);
+			if (!M->PromptKey(Key))
+			{
+				M->TitleKey(Key);
+			}
 		}
 	});
 	PlayerInputComponent->KeyBindings.Add(AnyKey);
@@ -317,14 +320,26 @@ void AZztPawn::BindMask(UInputComponent* Input, const FKey& Key, uint16 Bit)
 
 void AZztPawn::BindPressed(UInputComponent* Input, const FKey& Key, TFunction<void()> Action, bool bRepeat)
 {
+	// On the title screen only the window keys act here; the menu keys go
+	// through TitleKey.
+	const bool bWindowKey = Key == EKeys::Enter || Key == EKeys::Escape || Key == EKeys::BackSpace;
+	TFunction<void()> Guarded = [this, Action, bWindowKey]()
+	{
+		const AZztGameMode* M = GetMode();
+		if (M && M->IsOnTitle() && !bWindowKey)
+		{
+			return;
+		}
+		Action();
+	};
 	FInputKeyBinding Binding(FInputChord(Key), IE_Pressed);
-	Binding.KeyDelegate.GetDelegateForManualSet().BindLambda([Action]() { Action(); });
+	Binding.KeyDelegate.GetDelegateForManualSet().BindLambda([Guarded]() { Guarded(); });
 	Input->KeyBindings.Add(Binding);
 	if (bRepeat)
 	{
 		// Held keys repeat, so leaning on W walks the gaze up.
 		FInputKeyBinding Repeat(FInputChord(Key), IE_Repeat);
-		Repeat.KeyDelegate.GetDelegateForManualSet().BindLambda([Action]() { Action(); });
+		Repeat.KeyDelegate.GetDelegateForManualSet().BindLambda([Guarded]() { Guarded(); });
 		Input->KeyBindings.Add(Repeat);
 	}
 }

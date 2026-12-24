@@ -442,3 +442,52 @@ void FZztTextScreen::DrawPopupEntry(const FString& Question, const FString& Buff
 	Write(FieldX + Buffer.Len(), FieldY - 1, CursorColor, Bytes({0x1F}));
 	Write(FieldX, FieldY, 0x4E, Buffer);
 }
+
+void FZztTextScreen::DrawTitleSidebar(const FString& WorldName, int32 Players, int32 Editors)
+{
+	for (int32 Y = 3; Y <= 24; ++Y)
+	{
+		SidebarClearLine(Y);
+	}
+	SidebarClearLine(0);
+	SidebarClearLine(1);
+	SidebarClearLine(2);
+	Write(61, 0, 0x1F, TEXT("    -  -  -  -     "));
+	Write(63, 1, 0x70, TEXT("    ZZTMMO     "));
+	Write(61, 2, 0x1F, TEXT("    -  -  -  -     "));
+	// A quiet server draws no count, and a lone count moves up a row.
+	int32 Row = 4;
+	if (Players > 0)
+	{
+		Write(65, Row, 0x1E, TEXT(" Playing:"));
+		Write(75, Row, 0x1F, FString::FromInt(Players));
+		++Row;
+	}
+	if (Editors > 0)
+	{
+		Write(65, Row, 0x1E, TEXT(" Editing:"));
+		Write(75, Row, 0x1F, FString::FromInt(Editors));
+	}
+	Write(62, 7, 0x30, TEXT(" W "));
+	Write(65, 7, 0x1E, TEXT(" World:"));
+	Write(69, 8, 0x1F, WorldName.IsEmpty() ? TEXT("Untitled") : WorldName);
+
+	Write(62, 11, 0x70, TEXT(" P "));
+	Write(65, 11, 0x1F, TEXT(" Play"));
+	Write(62, 12, 0x30, TEXT(" R "));
+	Write(65, 12, 0x1E, TEXT(" Restore game"));
+	Write(62, 13, 0x70, TEXT(" Q "));
+	Write(65, 13, 0x1E, TEXT(" Quit"));
+	Write(62, 16, 0x30, TEXT(" A "));
+	Write(65, 16, 0x1F, TEXT(" About ZZT!"));
+	Write(62, 17, 0x70, TEXT(" H "));
+	Write(65, 17, 0x1E, TEXT(" High Scores"));
+	Write(62, 19, 0x30, TEXT(" D "));
+	Write(65, 19, 0x1F, TEXT(" Dream a world"));
+	Write(62, 20, 0x70, TEXT(" E "));
+	Write(65, 20, 0x1F, TEXT(" Board editor"));
+	Write(62, 21, 0x30, TEXT(" F "));
+	Write(65, 21, 0x1E, TEXT(" Feedback"));
+	Write(62, 23, 0x70, TEXT(" C "));
+	Write(65, 23, 0x1E, TEXT(" Your color"));
+}

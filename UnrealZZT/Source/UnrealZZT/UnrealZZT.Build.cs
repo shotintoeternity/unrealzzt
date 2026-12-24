@@ -12,7 +12,7 @@ public class UnrealZZT : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"InputCore",
-			"WebSockets",
+			"WebSockets", "HTTP",
 			"Json",
 			"Slate",
 			"SlateCore",

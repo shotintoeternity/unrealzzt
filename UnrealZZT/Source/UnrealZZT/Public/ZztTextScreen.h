@@ -34,6 +34,9 @@ public:
 	// sidebar.ts
 	void SidebarClearLine(int32 Y);
 	void DrawSidebar();
+	// title.ts drawTitleSidebar: GameDrawSidebar's E_MONITOR branch, the
+	// title screen's menu. Players and Editors are the server's occupancy.
+	void DrawTitleSidebar(const FString& WorldName, int32 Players, int32 Editors);
 	void UpdateSidebar(const FZztHud& Hud);
 
 	// main.ts drawView3DRows: the 3 key's row, and in the world the camera

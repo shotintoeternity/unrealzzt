@@ -101,6 +101,21 @@ void FZztScrollQueue::OfferSelectList(const FString& Title, const TArray<FString
 	Queue.Insert(MoveTemp(Window), 0);
 }
 
+void FZztScrollQueue::OfferLines(const FString& Title, const TArray<FString>& Lines, int32 Cursor, TFunction<void(const FString&)> OnPick)
+{
+	FZztScroll Window;
+	Window.Title = Title;
+	Window.RawLines = Lines;
+	for (const FString& Raw : Lines)
+	{
+		Window.Lines.Add(FZztScrollLine::Parse(Raw));
+	}
+	Window.Cursor = FMath::Clamp(Cursor, 0, FMath::Max(0, Lines.Num() - 1));
+	Window.OnSelect = MoveTemp(OnPick);
+	Window.bRequireSelection = true;
+	Queue.Insert(MoveTemp(Window), 0);
+}
+
 void FZztScrollQueue::MoveCursor(int32 Delta)
 {
 	if (Queue.Num() == 0)

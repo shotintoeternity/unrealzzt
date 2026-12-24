@@ -22,8 +22,16 @@ public:
 	UPROPERTY(Config)
 	FString DefaultServerUrl;
 
-	void Connect(const FString& PlayerName);
+	// Joins World's room (the URL's ?world=), or the URL's own world if empty.
+	void Connect(const FString& PlayerName, const FString& World = FString());
 	void Close();
+
+	// The server address: -ZztServer=<url> or DefaultServerUrl, always ws://.
+	FString ServerUrl() const;
+	// The same server over HTTP (http://host:port), for /api/ requests.
+	FString HttpBase() const;
+	// The world named by the server address's ?world=, or TOWN.
+	FString UrlWorld() const;
 
 	// Sends the held keys. The server consumes each tick's input
 	// (websocket_server.go takes inst.Inputs and starts a fresh map), so a
@@ -43,9 +51,13 @@ public:
 	// Raw JSON from ZztProtocol, for the requests that carry no game input.
 	void SendRaw(const FString& Json);
 	void SendSaveFilename(const FString& Name);
+	// Returns false when there is no room to send it to.
+	bool SendHighScoreName(const FString& Name);
 
-	// After the room has dropped this player (a "quit" event): join again.
+	// Joins the same world again with a fresh player.
 	void Rejoin();
+	// Forgets the player, as a socket that has closed for good does.
+	void Reset();
 
 	bool IsConnected() const;
 	int64 GetPlayerId() const { return PlayerId; }
@@ -69,6 +81,7 @@ private:
 
 	TSharedPtr<IWebSocket> Socket;
 	FString PendingName;
+	FString PendingWorld;
 	int64 PlayerId = 0;
 	int32 MyStatId = -1;
 	int32 MyX = 0;
