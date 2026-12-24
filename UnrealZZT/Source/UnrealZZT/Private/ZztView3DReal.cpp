@@ -637,14 +637,31 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			for (const float Sign : {-1.f, 1.f})
 			{
 				Prop(ERealMesh::Sphere, ERealFinish::Iron, 0, Ahead(20.f, 26.f) + Side * (9.f * Sign), FVector(8.f, 8.f, 8.f));
+				// Mandibles, curving in at the front.
+				Prop(ERealMesh::Cone, ERealFinish::Iron, 0, Ahead(26.f, 6.f) + Side * (7.f * Sign), FVector(6.f, 6.f, 18.f),
+					FRotator(-70.f, Turn - 15.f * Sign, 0.f));
+				// And legs, as every segment has.
+				Prop(ERealMesh::Cylinder, ERealFinish::Hide, 0, Middle + Side * (24.f * Sign), FVector(4.f, 4.f, 26.f), FRotator(0.f, Turn, 35.f * Sign));
 			}
 			Prop(ERealMesh::Cone, ERealFinish::Hide, 0, Ahead(18.f, 26.f), FVector(8.f, 8.f, 24.f), FRotator(0.f, Turn, 30.f));
 			Prop(ERealMesh::Cone, ERealFinish::Hide, 0, Ahead(18.f, 26.f), FVector(8.f, 8.f, 24.f), FRotator(0.f, Turn, -30.f));
 			return true;
 		}
 		case Zzt::CentipedeSegment:
-			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle, FVector(42.f, 42.f, 34.f));
+		{
+			// A body segment on two pairs of legs.
+			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle + FVector(0.f, 0.f, 8.f), FVector(42.f, 42.f, 30.f));
+			const FVector Side = Facing.RotateVector(FVector(0.f, 1.f, 0.f));
+			for (const float Sign : {-1.f, 1.f})
+			{
+				for (const float Along : {-8.f, 8.f})
+				{
+					Prop(ERealMesh::Cylinder, ERealFinish::Hide, 0, Ahead(Along, 0.f) + Side * (22.f * Sign), FVector(4.f, 4.f, 26.f),
+						FRotator(0.f, Turn, 35.f * Sign));
+				}
+			}
 			return true;
+		}
 		case Zzt::Shark:
 			// Only its fin shows above the water.
 			Prop(ERealMesh::Wedge, ERealFinish::Hide, C, Middle + FVector(0.f, 0.f, -8.f), FVector(50.f, 10.f, 40.f), Facing);
