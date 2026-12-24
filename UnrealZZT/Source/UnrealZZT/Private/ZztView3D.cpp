@@ -343,33 +343,28 @@ void AZztView3D::Surroundings(FQuads& Solid) const
 	Box(BW, BW + RimW, 0, D);
 }
 
-void AZztView3D::Block(FQuads& Solid, int32 X, int32 Y, const FZztCellShape& S, const FVector& Fg, const FVector& Bg) const
+void AZztView3D::Block(FQuads& Solid, int32 X, int32 Y, const FZztCellShape& S, const FVector& Fg, const FVector& Bg, const bool (&Open)[4]) const
 {
-	// A diorama piece: the block stands in from its tile by a grout gap, and
-	// its top edges are bevelled, so neighbours read as separate pieces and
-	// every edge catches the light.
-	constexpr float Gap = 0.035f;
+	// A wall is one continuous piece: neighbouring blocks join flush, and
+	// only the edges that face open ground are bevelled to catch the light.
+	// Open is north, south, west, east: whether that side faces something
+	// lower than this block.
 	constexpr float Bevel = 0.07f;
+	const bool bN = Open[0];
+	const bool bS = Open[1];
+	const bool bW = Open[2];
+	const bool bE = Open[3];
 	const float H = S.Height * TileDepth;
-	const float X0 = X + Gap;
-	const float X1 = X + 1.f - Gap;
-	const float Z0 = Y * TileDepth + Gap;
-	const float Z1 = (Y + 1) * TileDepth - Gap;
-	const float IX0 = X0 + Bevel;
-	const float IX1 = X1 - Bevel;
-	const float IZ0 = Z0 + Bevel;
-	const float IZ1 = Z1 - Bevel;
 	const float HB = H - Bevel;
-	Solid.Variation = FMath::Frac(FMath::Sin(X * 12.9898f + Y * 78.233f) * 43758.5453f);
+	const float X0 = X;
+	const float X1 = X + 1.f;
+	const float Z0 = Y * TileDepth;
+	const float Z1 = (Y + 1) * TileDepth;
+	const float IX0 = X0 + (bW ? Bevel : 0.f);
+	const float IX1 = X1 - (bE ? Bevel : 0.f);
+	const float IZ0 = Z0 + (bN ? Bevel : 0.f);
+	const float IZ1 = Z1 - (bS ? Bevel : 0.f);
 
-	// The grout the block stands in.
-	const float GX0 = X;
-	const float GX1 = X + 1.f;
-	const float GZ0 = Y * TileDepth;
-	const float GZ1 = (Y + 1) * TileDepth;
-	Solid.Quad({FVector(GX0, 0.f, GZ0), FVector(GX1, 0.f, GZ0), FVector(GX1, 0.f, GZ1), FVector(GX0, 0.f, GZ1)}, ChBlank, Black, RGB(0.05f, 0.05f, 0.055f), true, ShadeTop);
-
-	// Every face shows the glyph once, pixel for pixel as the font draws it.
 	Solid.Quad({FVector(IX0, H, IZ0), FVector(IX1, H, IZ0), FVector(IX1, H, IZ1), FVector(IX0, H, IZ1)}, S.Glyph, Fg, Bg, true, ShadeTop);
 
 	// The bevels, in the pattern's overall colour: its ink's share of the cell.
@@ -383,15 +378,13 @@ void AZztView3D::Block(FQuads& Solid, int32 X, int32 Y, const FZztCellShape& S, 
 	default: Ink = S.bTiles ? 0.5f : 0.f; break;
 	}
 	const RGB Edge = Bg + (Fg - Bg) * Ink;
-	Solid.Quad({FVector(IX0, H, IZ1), FVector(IX1, H, IZ1), FVector(X1, HB, Z1), FVector(X0, HB, Z1)}, ChBlank, Edge, Edge, true, ShadeSouth);
-	Solid.Quad({FVector(IX1, H, IZ0), FVector(IX0, H, IZ0), FVector(X0, HB, Z0), FVector(X1, HB, Z0)}, ChBlank, Edge, Edge, true, ShadeNorth);
-	Solid.Quad({FVector(IX1, H, IZ1), FVector(IX1, H, IZ0), FVector(X1, HB, Z0), FVector(X1, HB, Z1)}, ChBlank, Edge, Edge, true, ShadeEast);
-	Solid.Quad({FVector(IX0, H, IZ0), FVector(IX0, H, IZ1), FVector(X0, HB, Z1), FVector(X0, HB, Z0)}, ChBlank, Edge, Edge, true, ShadeWest);
+	if (bS) { Solid.Quad({FVector(IX0, H, IZ1), FVector(IX1, H, IZ1), FVector(X1, HB, Z1), FVector(X0, HB, Z1)}, ChBlank, Edge, Edge, true, ShadeSouth); }
+	if (bN) { Solid.Quad({FVector(IX1, H, IZ0), FVector(IX0, H, IZ0), FVector(X0, HB, Z0), FVector(X1, HB, Z0)}, ChBlank, Edge, Edge, true, ShadeNorth); }
+	if (bE) { Solid.Quad({FVector(IX1, H, IZ1), FVector(IX1, H, IZ0), FVector(X1, HB, Z0), FVector(X1, HB, Z1)}, ChBlank, Edge, Edge, true, ShadeEast); }
+	if (bW) { Solid.Quad({FVector(IX0, H, IZ0), FVector(IX0, H, IZ1), FVector(X0, HB, Z1), FVector(X0, HB, Z0)}, ChBlank, Edge, Edge, true, ShadeWest); }
 
-	// The sides: a pattern runs round them; a symbol block shows its
+	// The open sides: a pattern runs round them; a symbol block shows its
 	// background with the symbol set on the middle of each side.
-	const float Deep = Z1 - Z0;
-	const float Wide = X1 - X0;
 	auto Side = [&](const P4& Points, float Across)
 	{
 		if (!S.bTiles)
@@ -410,23 +403,27 @@ void AZztView3D::Block(FQuads& Solid, int32 X, int32 Y, const FZztCellShape& S, 
 		Solid.Quad(Lerp4(Points, 0.f, Split), S.Glyph, Fg, Bg, true, ShadeSouth);
 		Solid.Quad(Lerp4(Points, Split, 1.f), S.Glyph, Fg, Bg, true, ShadeSouth, 0.f, Across - 1.f);
 	};
-	Side({FVector(X0, HB, Z1), FVector(X1, HB, Z1), FVector(X1, 0.f, Z1), FVector(X0, 0.f, Z1)}, Wide);
-	Side({FVector(X1, HB, Z0), FVector(X0, HB, Z0), FVector(X0, 0.f, Z0), FVector(X1, 0.f, Z0)}, Wide);
-	Side({FVector(X1, HB, Z1), FVector(X1, HB, Z0), FVector(X1, 0.f, Z0), FVector(X1, 0.f, Z1)}, Deep);
-	Side({FVector(X0, HB, Z0), FVector(X0, HB, Z1), FVector(X0, 0.f, Z1), FVector(X0, 0.f, Z0)}, Deep);
+	if (bS) { Side({FVector(X0, HB, Z1), FVector(X1, HB, Z1), FVector(X1, 0.f, Z1), FVector(X0, 0.f, Z1)}, 1.f); }
+	if (bN) { Side({FVector(X1, HB, Z0), FVector(X0, HB, Z0), FVector(X0, 0.f, Z0), FVector(X1, 0.f, Z0)}, 1.f); }
+	if (bE) { Side({FVector(X1, HB, Z1), FVector(X1, HB, Z0), FVector(X1, 0.f, Z0), FVector(X1, 0.f, Z1)}, TileDepth); }
+	if (bW) { Side({FVector(X0, HB, Z0), FVector(X0, HB, Z1), FVector(X0, 0.f, Z1), FVector(X0, 0.f, Z0)}, TileDepth); }
 	if (!S.bTiles)
 	{
 		const float L = FaceLift;
-		const float CX0 = X + 0.5f - 0.5f * Wide * 0.8f;
-		const float CX1 = X + 0.5f + 0.5f * Wide * 0.8f;
-		const float CZ0 = (Y + 0.5f) * TileDepth - 0.5f * Wide * 0.8f;
-		const float CZ1 = (Y + 0.5f) * TileDepth + 0.5f * Wide * 0.8f;
-		Solid.Quad({FVector(CX0, HB, Z1 + L), FVector(CX1, HB, Z1 + L), FVector(CX1, 0.f, Z1 + L), FVector(CX0, 0.f, Z1 + L)}, S.Glyph, Fg, Bg, false, ShadeSouth);
-		Solid.Quad({FVector(CX1, HB, Z0 - L), FVector(CX0, HB, Z0 - L), FVector(CX0, 0.f, Z0 - L), FVector(CX1, 0.f, Z0 - L)}, S.Glyph, Fg, Bg, false, ShadeNorth);
-		Solid.Quad({FVector(X1 + L, HB, CZ1), FVector(X1 + L, HB, CZ0), FVector(X1 + L, 0.f, CZ0), FVector(X1 + L, 0.f, CZ1)}, S.Glyph, Fg, Bg, false, ShadeEast);
-		Solid.Quad({FVector(X0 - L, HB, CZ0), FVector(X0 - L, HB, CZ1), FVector(X0 - L, 0.f, CZ1), FVector(X0 - L, 0.f, CZ0)}, S.Glyph, Fg, Bg, false, ShadeWest);
+		const float CX0 = X + 0.1f;
+		const float CX1 = X + 0.9f;
+		const float CZ0 = (Y + 0.5f) * TileDepth - 0.4f;
+		const float CZ1 = (Y + 0.5f) * TileDepth + 0.4f;
+		if (bS) { Solid.Quad({FVector(CX0, HB, Z1 + L), FVector(CX1, HB, Z1 + L), FVector(CX1, 0.f, Z1 + L), FVector(CX0, 0.f, Z1 + L)}, S.Glyph, Fg, Bg, false, ShadeSouth); }
+		if (bN) { Solid.Quad({FVector(CX1, HB, Z0 - L), FVector(CX0, HB, Z0 - L), FVector(CX0, 0.f, Z0 - L), FVector(CX1, 0.f, Z0 - L)}, S.Glyph, Fg, Bg, false, ShadeNorth); }
+		if (bE) { Solid.Quad({FVector(X1 + L, HB, CZ1), FVector(X1 + L, HB, CZ0), FVector(X1 + L, 0.f, CZ0), FVector(X1 + L, 0.f, CZ1)}, S.Glyph, Fg, Bg, false, ShadeEast); }
+		if (bW) { Solid.Quad({FVector(X0 - L, HB, CZ0), FVector(X0 - L, HB, CZ1), FVector(X0 - L, 0.f, CZ1), FVector(X0 - L, 0.f, CZ0)}, S.Glyph, Fg, Bg, false, ShadeWest); }
 	}
-	Solid.Variation = 0.5f;
+	if (S.Height < 1.f)
+	{
+		// A short block stands on a visible floor.
+		Solid.Quad({FVector(X0, 0.f, Z0), FVector(X1, 0.f, Z0), FVector(X1, 0.f, Z1), FVector(X0, 0.f, Z1)}, ChBlank, Black, FloorBg, true, ShadeTop);
+	}
 }
 
 void AZztView3D::Build()
@@ -634,7 +631,9 @@ void AZztView3D::Build()
 			{
 				if (bPhotoreal)
 				{
-					Block(Solid, X, Y, S, Fg, Bg);
+					const bool Open[4] = {BlockAt(X, Y - 1) < S.Height, BlockAt(X, Y + 1) < S.Height, BlockAt(X - 1, Y) < S.Height,
+						BlockAt(X + 1, Y) < S.Height};
+					Block(Solid, X, Y, S, Fg, Bg, Open);
 					break;
 				}
 				const float H = S.Height * TileDepth;

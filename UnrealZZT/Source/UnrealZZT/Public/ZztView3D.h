@@ -99,8 +99,8 @@ private:
 		// same from every side instead of falling into shade with the sun
 		// behind it.
 		FVector NormalBias = FVector::ZeroVector;
-		// The lit look only: a per-block random value the material varies
-		// colour and gloss by.
+		// The lit look only: the material varies colour and gloss by this
+		// (vertex color A); a half is neither lighter nor darker.
 		float Variation = 0.5f;
 
 		void Reset();
@@ -124,8 +124,9 @@ private:
 
 	void Build();
 	void Surroundings(FQuads& Solid) const;
-	// A wall in the lit look: a bevelled block of its own, set in a grout gap.
-	void Block(FQuads& Solid, int32 X, int32 Y, const struct FZztCellShape& S, const FVector& Fg, const FVector& Bg) const;
+	// A wall in the lit look: joined flush to its neighbours, bevelled where
+	// it faces open ground (Open: north, south, west, east).
+	void Block(FQuads& Solid, int32 X, int32 Y, const FZztCellShape& S, const FVector& Fg, const FVector& Bg, const bool (&Open)[4]) const;
 	void BuildCards();
 	void CreateAtlas();
 
