@@ -23,6 +23,7 @@ enum class EZztPrompt : uint8
 	WorldSearch, // the title's "Choose a World" window, with its search row
 	ColorPicker, // the title's "Your Player Color" window
 	Dream,       // the title's "Dream a world" premise
+	Entry,       // SidebarPromptString with a label, a width and a suffix
 };
 class UZztConnection;
 
@@ -85,11 +86,36 @@ public:
 	const FString& GetPromptBuffer() const { return PromptBuffer; }
 	// The question a yes/no or popup prompt asks.
 	const FString& GetPromptMessage() const { return PromptMessage; }
+	const FString& GetEntryLabel() const { return EntryLabel; }
 	void OpenYesNo(const FString& Message, TFunction<void(bool)> OnAnswer);
 	// OnSubmit gets the text, or null when the player pressed Escape.
 	void OpenPopupEntry(const FString& Question, TFunction<void(const FString*)> OnSubmit);
 	// A character typed into a popup entry (any printable, PopupPromptString).
 	void PopupChar(TCHAR Ch);
+
+	// SidebarPromptString (main.ts openEntry): Label over a Width-wide field
+	// that starts holding Initial; OnSubmit gets the text, or null on Escape.
+	void OpenEntry(const FString& Label, const FString& Suffix, int32 Width, const FString& Initial, TFunction<void(const FString*)> OnSubmit);
+	void EntryChar(TCHAR Ch);
+	const FString& GetEntrySuffix() const { return EntrySuffix; }
+	int32 GetEntryWidth() const { return EntryWidth; }
+
+	// The board editor (E): its own socket to the world's editor session.
+	bool IsEditing() const { return bEditing; }
+	void StartEditor();
+	// A key while the editor is up and no window or prompt is open. Returns
+	// whether the editor took it; a character comes again in EditorChar.
+	bool EditorKey(const FKey& Key, bool bRepeat, bool bShift, bool bCtrl);
+	bool EditorChar(TCHAR Ch);
+	// The mouse on board cell X, Y (0-based): a press plots, a drag draws.
+	void EditorPointer(int32 X, int32 Y, bool bDrag);
+	void EditorPointerUp();
+	// A fingerprint of what is open (prompt, window, editor menus), so the
+	// viewport can tell which key opened what.
+	uint32 WindowState() const;
+	// Whether the editor's own windows (the program editor) are up.
+	bool IsEditorWindowOpen() const;
+	void DrawEditor(class FZztTextScreen& Screen) const;
 
 	// L: the Players window (main.ts openBlockWindow).
 	void OpenPlayers();
@@ -119,6 +145,66 @@ public:
 
 private:
 	void SetUpPicture();
+
+	// The editor (ZztGameModeEditor.cpp).
+	bool bEditing = false;
+	bool bLeavingEditor = false;
+	TSharedPtr<struct FZztEditorState> Editor;
+	// Membership tokens by world, kept for this run (zztmmo keeps them in
+	// sessionStorage).
+	TMap<FString, FString> EditorTokens;
+	FString EditorWorld;
+	int32 EditorReconnectAttempt = 0;
+	double EditorReconnectAt = 0.0;
+	bool bEditorConnected = false;
+	void EditorMouse();
+	void ReleaseEditorMouse();
+	FString EditorNotice;
+	void EditorTick(double Now);
+	void HandleEditorMessage(const FString& Json);
+	void HandleEditorClosed();
+	void ConnectEditor();
+	void LeaveEditor();
+	void CloseEditor();
+	void EditorSend(const FString& Json);
+	void SendEditorInspect();
+	void SendEditorEdit(const FString& Op, int32 Char = 0);
+	void SendEditorStat(const FString& Field, int32 Value);
+	void SendEditorProgram(int32 StatId);
+	void SendEditorProperty(const FString& Field, const FString* Text, const int32* Value, const bool* Bool, const int32* Exit);
+	void SendEditorBoard(const FString& Op, const FString& Name = FString(), int32 BoardId = -1, const FString& Data = FString());
+	void SendEditorWorld(const FString& Op, const FString& Name = FString(), const FString& Data = FString(), const FString& AccountId = FString());
+	void RequestEditorLease(const FString& Kind, int32 StatId, TFunction<void()> OnGranted);
+	void ReleaseEditorLease();
+	void ShowEditorReadOnly();
+	void ShowEditorWindow(const FString& Title, const TArray<FString>& Lines);
+	bool EditorTextKey(const FKey& Key);
+	bool EditorTextChar(TCHAR Ch);
+	void SetEditorBoardCell(const FZztCell& Cell);
+	void MoveEditorCursor(int32 X, int32 Y);
+	void OpenEditorCategoryMenu(const FString& Key);
+	void SelectEditorMenuItem(const struct FZztEditorElementItem& Item);
+	void OpenEditorSidebarMenu(struct FZztSidebarMenu&& Menu);
+	void CloseEditorSidebarMenu(bool bReleaseLease = true);
+	void PickEditorSidebarItem(int32 Index);
+	void OpenEditorBoardInfo();
+	void OpenEditorNumber(const FString& Label, int32 Current, int32 Maximum, const FString& Field);
+	void OpenEditorExitPicker(int32 Exit);
+	void OpenEditorStatSettings(const struct FZztEditorInspect& Inspect);
+	void StartActiveEditorStatPrompt();
+	void AdvanceEditorStatPrompt();
+	void CloseEditorStatPrompt(bool bReleaseLease = true);
+	void UpdateEditorStatPromptValue(int32 Next);
+	void SendEditorStatPromptValue(const struct FZztStatPromptItem& Item);
+	bool EditorStatPromptKey(const FKey& Key);
+	void OpenEditorBoardList();
+	void OpenEditorTransfer();
+	void OpenEditorWorldMenu();
+	// .BRD and .ZZT files travel through one folder this client reads and
+	// writes, in place of the browser's file picker and downloads.
+	FString EditorFilesDir() const;
+	void PickEditorFile(const FString& Extension, const FString& Title, TFunction<void(const FString&)> OnBase64);
+	void SaveEditorFile(const FString& Name, const FString& Extension, const FString& Base64);
 	void HandleFrame(const FZztFrame& Frame);
 	void HandleStatus(const FString& Status);
 
@@ -217,6 +303,9 @@ private:
 	double TransitionStart = -1.0;
 	TFunction<void(bool)> YesNoAnswer;
 	TFunction<void(const FString*)> EntrySubmit;
+	FString EntryLabel;
+	FString EntrySuffix;
+	int32 EntryWidth = 8;
 	void AddChatLine(const FString& Line, const FString& From, int64 PlayerId);
 	FString ChatLine;
 	double ChatLineUntil = 0.0;

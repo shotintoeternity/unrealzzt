@@ -1,5 +1,8 @@
 #include "ZztGameMode.h"
 
+#include "Framework/Application/NavigationConfig.h"
+#include "Framework/Application/SlateApplication.h"
+
 #include "Engine/Engine.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/DirectionalLight.h"
@@ -44,6 +47,18 @@ AZztGameMode::AZztGameMode()
 void AZztGameMode::StartPlay()
 {
 	Super::StartPlay();
+
+	// The arrows and Tab are the game's keys (and the editor's), never
+	// Slate's focus navigation, which would take them once the editor shows
+	// the mouse.
+	if (FSlateApplication::IsInitialized())
+	{
+		TSharedRef<FNavigationConfig> Navigation = MakeShared<FNavigationConfig>();
+		Navigation->bKeyNavigation = false;
+		Navigation->bTabNavigation = false;
+		Navigation->bAnalogNavigation = false;
+		FSlateApplication::Get().SetNavigationConfig(Navigation);
+	}
 
 	SetUpPicture();
 
@@ -912,7 +927,7 @@ bool AZztGameMode::PromptKey(const FKey& Key)
 		}
 		return true;
 	}
-	if (Prompt == EZztPrompt::PopupEntry)
+	if (Prompt == EZztPrompt::PopupEntry || Prompt == EZztPrompt::Entry)
 	{
 		// entryKey: Enter submits, Escape submits nothing; characters come
 		// from UZztGameViewportClient.
@@ -1288,7 +1303,7 @@ void AZztGameMode::OpenFetchedWindow(const FString& Path, const FString& Fallbac
 {
 	Title->FetchLines(Path, [this, FallbackTitle](bool bOk, const FString& WindowTitle, const TArray<FString>& Lines)
 	{
-		if (!bOnTitle)
+		if (!bOnTitle && !bEditing)
 		{
 			return;
 		}
@@ -1308,6 +1323,7 @@ void AZztGameMode::FrameTick()
 	{
 		Title->Pump();
 	}
+	EditorTick(GetWorld()->GetRealTimeSeconds());
 	UpdateDarkness();
 	if (!DreamJob.IsEmpty() && !bDreamPollInFlight && GetWorld()->GetRealTimeSeconds() >= NextDreamPoll)
 	{
@@ -1443,9 +1459,13 @@ bool AZztGameMode::TitleKey(const FKey& Key)
 		Prompt = EZztPrompt::Dream;
 		DreamOpenedAt = GetWorld()->GetRealTimeSeconds();
 	}
-	else if (Key == EKeys::E || Key == EKeys::G)
+	else if (Key == EKeys::E)
 	{
-		// Restore, dream, the editor, colour and sign-in are the browser's for now.
+		StartEditor();
+	}
+	else if (Key == EKeys::G)
+	{
+		// Sign-in is the browser's for now.
 		Scrolls.OfferWindow(TEXT("ZZTMMO"), {FString(), TEXT("  That one is in the browser version"), TEXT("  for now."), FString()}, true);
 	}
 	else

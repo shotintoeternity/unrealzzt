@@ -46,7 +46,12 @@ void AZztHud::DrawHUD()
 	const bool bBlinkOn = FMath::Fmod(Now, 0.5) < 0.25; // PAUSE_BLINK_MS, 250
 
 	Screen.Clear();
-	if (Mode->IsOnTitle())
+	if (Mode->IsEditing())
+	{
+		// The editor is the text screen alone, as in the browser.
+		Mode->DrawEditor(Screen);
+	}
+	else if (Mode->IsOnTitle())
 	{
 		// showTitle: board 0, animated by the server, behind the monitor sidebar.
 		const UZztTitle* TitleScreen = Mode->GetTitle();
@@ -241,6 +246,9 @@ void AZztHud::DrawWindows(const AZztGameMode* Mode, bool bBlinkOn)
 		break;
 	case EZztPrompt::SaveName:
 		Screen.DrawEntry(TEXT("Save game:"), Mode->GetPromptBuffer(), 8, TEXT(".SAV"));
+		break;
+	case EZztPrompt::Entry:
+		Screen.DrawEntry(Mode->GetEntryLabel(), Mode->GetPromptBuffer(), Mode->GetEntryWidth(), Mode->GetEntrySuffix());
 		break;
 	default:
 		break;

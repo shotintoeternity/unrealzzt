@@ -11,6 +11,7 @@ class IWebSocket;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FZztOnFrame, const FZztFrame&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FZztOnStatus, const FString&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FZztOnEditorMessage, const FString&);
 
 UCLASS(Config = Game)
 class UNREALZZT_API UZztConnection : public UObject
@@ -29,6 +30,13 @@ public:
 	// Joins World's room (the URL's ?world=), or the URL's own world if empty.
 	void Connect(const FString& PlayerName, const FString& World = FString());
 	void Close();
+
+	// Opens the editor's kind of socket (main.ts connectEditor): the first
+	// message is editorEnter instead of join, and every message the session
+	// sends goes to OnEditorMessage as it came. Token, when not empty,
+	// re-enters a membership this client already held.
+	void ConnectEditor(const FString& World, const FString& Token);
+	bool IsEditorSocket() const { return bEditorSocket; }
 
 	// The server address: -ZztServer=<url> or DefaultServerUrl, always ws://.
 	FString ServerUrl() const;
@@ -77,6 +85,9 @@ public:
 
 	FZztOnFrame OnFrame;
 	FZztOnStatus OnStatus;
+	FZztOnEditorMessage OnEditorMessage;
+	// The editor socket closed or never opened; the session outlives it.
+	FSimpleMulticastDelegate OnEditorClosed;
 
 	virtual void BeginDestroy() override;
 
@@ -86,6 +97,8 @@ private:
 	TSharedPtr<IWebSocket> Socket;
 	FString PendingName;
 	FString PendingWorld;
+	FString PendingToken;
+	bool bEditorSocket = false;
 	int64 PlayerId = 0;
 	int32 MyStatId = -1;
 	int32 MyX = 0;

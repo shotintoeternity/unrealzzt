@@ -7,6 +7,7 @@
 #include "Misc/Parse.h"
 #include "Modules/ModuleManager.h"
 #include "WebSocketsModule.h"
+#include "ZztEditor.h"
 
 FString UZztConnection::ServerUrl() const
 {
@@ -82,6 +83,7 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 		}
 	}
 	PendingWorld = World;
+	bEditorSocket = false;
 
 	FWebSocketsModule& Module = FModuleManager::LoadModuleChecked<FWebSocketsModule>(TEXT("WebSockets"));
 	Socket = Module.CreateWebSocket(Url, TEXT(""));
@@ -119,6 +121,50 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 	});
 
 	OnStatus.Broadcast(FString::Printf(TEXT("connecting to %s"), *Url));
+	Socket->Connect();
+}
+
+void UZztConnection::ConnectEditor(const FString& World, const FString& Token)
+{
+	Close();
+	bEditorSocket = true;
+	PendingWorld = World;
+	PendingToken = Token;
+	FWebSocketsModule& Module = FModuleManager::LoadModuleChecked<FWebSocketsModule>(TEXT("WebSockets"));
+	Socket = Module.CreateWebSocket(ServerUrl(), TEXT(""));
+
+	TWeakObjectPtr<UZztConnection> WeakThis(this);
+	Socket->OnConnected().AddLambda([WeakThis]()
+	{
+		if (UZztConnection* Self = WeakThis.Get())
+		{
+			Self->Socket->Send(ZztEditor::EnterMessage(Self->PendingWorld, Self->PendingToken));
+			Self->OnStatus.Broadcast(TEXT("editor connected"));
+		}
+	});
+	Socket->OnConnectionError().AddLambda([WeakThis](const FString& Error)
+	{
+		if (UZztConnection* Self = WeakThis.Get())
+		{
+			Self->OnStatus.Broadcast(FString::Printf(TEXT("editor connection error: %s"), *Error));
+			Self->OnEditorClosed.Broadcast();
+		}
+	});
+	Socket->OnClosed().AddLambda([WeakThis](int32 Code, const FString& Reason, bool bWasClean)
+	{
+		if (UZztConnection* Self = WeakThis.Get())
+		{
+			Self->OnStatus.Broadcast(FString::Printf(TEXT("editor closed %d: %s"), Code, *Reason));
+			Self->OnEditorClosed.Broadcast();
+		}
+	});
+	Socket->OnMessage().AddLambda([WeakThis](const FString& Message)
+	{
+		if (UZztConnection* Self = WeakThis.Get())
+		{
+			Self->OnEditorMessage.Broadcast(Message);
+		}
+	});
 	Socket->Connect();
 }
 
@@ -237,6 +283,7 @@ void UZztConnection::Rejoin()
 void UZztConnection::Reset()
 {
 	Close();
+	bEditorSocket = false;
 	PlayerId = 0;
 	MyStatId = -1;
 	MyX = 0;

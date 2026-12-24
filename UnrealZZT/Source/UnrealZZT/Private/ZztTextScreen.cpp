@@ -218,7 +218,7 @@ void FZztTextScreen::DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing,
 	Write(65, 21, 0x1F, PadEnd(bInWorld ? TEXT(" Save: press 3") : TEXT(" Save game"), 14));
 }
 
-void FZztTextScreen::DrawTextWindow(const FString& Title, const TArray<FString>& Lines, int32 LinePos, bool bViewingFile)
+void FZztTextScreen::DrawTextWindow(const FString& Title, const TArray<FString>& Lines, int32 LinePos, bool bViewingFile, bool bRaw)
 {
 	const FString InnerEmpty = Repeat(TEXT(' '), TwW - 5);
 	const FString InnerLine = Repeat(static_cast<TCHAR>(0xCD), TwW - 5);
@@ -270,7 +270,7 @@ void FZztTextScreen::DrawTextWindow(const FString& Title, const TArray<FString>&
 			int32 TextOffset = 1;
 			uint8 TextColor = 0x1E;
 			int32 TextX = TwX + 4;
-			if (Line.Len() > 0)
+			if (Line.Len() > 0 && !bRaw)
 			{
 				switch (Line[0])
 				{

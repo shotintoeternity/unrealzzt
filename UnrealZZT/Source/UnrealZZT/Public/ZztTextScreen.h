@@ -46,7 +46,8 @@ public:
 	void DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing, bool bPhotoreal = false, bool bIsometric = false);
 
 	// textwindow.ts renderTextWindow: frame and lines. LinePos is 1-based.
-	void DrawTextWindow(const FString& Title, const TArray<FString>& Lines, int32 LinePos, bool bViewingFile = false);
+	// bRaw draws every line as it is, markup and all (the program editor).
+	void DrawTextWindow(const FString& Title, const TArray<FString>& Lines, int32 LinePos, bool bViewingFile = false, bool bRaw = false);
 
 	// modal.ts: SidebarPromptYesNo and SidebarPromptString.
 	void DrawYesNo(const FString& Message, bool bCursorOn);
