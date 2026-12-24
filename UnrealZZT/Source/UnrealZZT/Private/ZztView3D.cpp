@@ -361,6 +361,70 @@ void AZztView3D::Build()
 		return ZztClassify::IsBlock(S) ? S.Height : 0.f;
 	};
 
+	// Flat text (the isometric view): each connected patch of ZZT text
+	// elements is one plaque, set at the height of the tallest block on its
+	// border, so a sign framed by walls sits flush with their tops instead
+	// of down in the channel between them, and text in the open stays on the
+	// floor.
+	TArray<float> PlaqueHeight;
+	if (bFlatText)
+	{
+		auto IsText = [&](int32 X, int32 Y)
+		{
+			if (X < 0 || Y < 0 || X >= Cols || Y >= Rows)
+			{
+				return false;
+			}
+			const uint8 E = Model.CellAt(X, Y).Element;
+			return E >= Zzt::TextBlue && E <= Zzt::TextWhite && Shapes[Y * Cols + X].Kind == EZztCellKind::Sprite;
+		};
+		PlaqueHeight.Init(-1.f, Cols * Rows);
+		TArray<int32> Patch;
+		TArray<int32> Stack;
+		for (int32 Start = 0; Start < Cols * Rows; ++Start)
+		{
+			if (PlaqueHeight[Start] >= 0.f || !IsText(Start % Cols, Start / Cols))
+			{
+				continue;
+			}
+			Patch.Reset();
+			Stack.Reset();
+			Stack.Add(Start);
+			PlaqueHeight[Start] = 0.f;
+			float Height = 0.f;
+			while (Stack.Num() > 0)
+			{
+				const int32 I = Stack.Pop(EAllowShrinking::No);
+				Patch.Add(I);
+				const int32 CX = I % Cols;
+				const int32 CY = I / Cols;
+				const int32 DX[4] = {1, -1, 0, 0};
+				const int32 DY[4] = {0, 0, 1, -1};
+				for (int32 D = 0; D < 4; ++D)
+				{
+					const int32 NX = CX + DX[D];
+					const int32 NY = CY + DY[D];
+					if (IsText(NX, NY))
+					{
+						if (PlaqueHeight[NY * Cols + NX] < 0.f)
+						{
+							PlaqueHeight[NY * Cols + NX] = 0.f;
+							Stack.Add(NY * Cols + NX);
+						}
+					}
+					else
+					{
+						Height = FMath::Max(Height, BlockAt(NX, NY));
+					}
+				}
+			}
+			for (int32 I : Patch)
+			{
+				PlaqueHeight[I] = Height;
+			}
+		}
+	}
+
 	FQuads Solid;
 	Solid.bLit = bPhotoreal;
 	Surroundings(Solid);
@@ -500,11 +564,11 @@ void AZztView3D::Build()
 				// Only ZZT's text elements (E_TEXT_BLUE..E_TEXT_WHITE,
 				// GAMEVARS.PAS) lie down: lettering, never a creature or an
 				// item, whatever the world puts in a row.
-				if (bFlatText && Cell.Element >= Zzt::TextBlue && Cell.Element <= Zzt::TextWhite)
+				if (bFlatText && PlaqueHeight.IsValidIndex(Y * Cols + X) && PlaqueHeight[Y * Cols + X] >= 0.f)
 				{
-					// A letter of a sign, painted on the ground on its own
-					// background, a hair above the floor.
-					FloorQuad(S.Glyph, Fg, Bg, SignLift);
+					// A letter of a sign, painted on its plaque on its own
+					// background, a hair above whatever it rests on.
+					FloorQuad(S.Glyph, Fg, Bg, PlaqueHeight[Y * Cols + X] * TileDepth + SignLift);
 					break;
 				}
 				FloorQuad(FloorDot, FloorDotFg, FloorBg);
