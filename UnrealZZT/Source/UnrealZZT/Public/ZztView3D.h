@@ -19,7 +19,7 @@
 #include "ZztTextRuns.h"
 #include "ZztView3D.generated.h"
 
-class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UParticleSystem;
@@ -205,8 +205,10 @@ private:
 	UPROPERTY()
 	TMap<int32, TObjectPtr<UMaterialInstanceDynamic>> PropMaterials;
 
+	// One component per prop on the board, reused from one rebuild to the
+	// next; those past the board's count are hidden.
 	UPROPERTY()
-	TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> PropComponents;
+	TArray<TObjectPtr<UStaticMeshComponent>> PropComponents;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Lights;

@@ -8,7 +8,7 @@
 // The art is the engine's Starter Content, copied into /Game/StarterContent.
 #include "ZztView3D.h"
 
-#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
@@ -375,35 +375,35 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		{
 		case Zzt::Gem:
 			// A crystal: two pyramids base to base.
-			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 22.f), FVector(28.f, 28.f, 22.f), FRotator(0.f, Turn, 0.f));
-			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 0.f), FVector(28.f, 28.f, 22.f), FRotator(0.f, Turn, 180.f));
+			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 32.f), FVector(42.f, 42.f, 32.f), FRotator(0.f, Turn, 0.f));
+			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 0.f), FVector(42.f, 42.f, 32.f), FRotator(0.f, Turn, 180.f));
 			return true;
 		case Zzt::Key:
 			// A ring standing on its edge, with a shaft below it.
-			Prop(ERealMesh::Torus, ERealFinish::Gold, C, Middle + FVector(0.f, 0.f, 30.f), FVector(30.f, 30.f, 8.f), FRotator(90.f, Turn, 0.f));
-			Prop(ERealMesh::Cylinder, ERealFinish::Gold, C, Middle, FVector(6.f, 6.f, 32.f), FRotator(0.f, Turn, 0.f));
+			Prop(ERealMesh::Torus, ERealFinish::Gold, C, Middle + FVector(0.f, 0.f, 42.f), FVector(42.f, 42.f, 11.f), FRotator(90.f, Turn, 0.f));
+			Prop(ERealMesh::Cylinder, ERealFinish::Gold, C, Middle, FVector(9.f, 9.f, 44.f), FRotator(0.f, Turn, 0.f));
 			return true;
 		case Zzt::Ammo:
 			for (int32 I = 0; I < 3; ++I)
 			{
-				const FVector Offset = FRotator(0.f, Turn + I * 120.f, 0.f).RotateVector(FVector(10.f, 0.f, 0.f));
-				Prop(ERealMesh::Cylinder, ERealFinish::Brass, C, Middle + Offset, FVector(8.f, 8.f, 22.f));
+				const FVector Offset = FRotator(0.f, Turn + I * 120.f, 0.f).RotateVector(FVector(14.f, 0.f, 0.f));
+				Prop(ERealMesh::Cylinder, ERealFinish::Brass, C, Middle + Offset, FVector(11.f, 11.f, 30.f));
 			}
 			return true;
 		case Zzt::Torch:
-			Prop(ERealMesh::Cylinder, ERealFinish::Wood, C, Middle, FVector(7.f, 7.f, 55.f));
+			Prop(ERealMesh::Cylinder, ERealFinish::Wood, C, Middle, FVector(9.f, 9.f, 60.f));
 			Light(Middle + FVector(0.f, 0.f, 75.f), FVector(1.f, 0.62f, 0.3f), 8.f, 550.f);
 			FireCells.Add(Y * Zzt::BoardWidth + X);
 			return true;
 		case Zzt::Scroll:
-			Prop(ERealMesh::Cylinder, ERealFinish::Paper, C, Middle, FVector(14.f, 14.f, 50.f), FRotator(0.f, Turn, 90.f));
+			Prop(ERealMesh::Cylinder, ERealFinish::Paper, C, Middle, FVector(20.f, 20.f, 65.f), FRotator(0.f, Turn, 90.f));
 			return true;
 		case Zzt::Bomb:
-			Prop(ERealMesh::Sphere, ERealFinish::Iron, C, Middle, FVector(42.f, 42.f, 42.f));
-			Prop(ERealMesh::Cylinder, ERealFinish::Paper, 0, Middle + FVector(0.f, 0.f, 40.f), FVector(4.f, 4.f, 12.f));
+			Prop(ERealMesh::Sphere, ERealFinish::Iron, C, Middle, FVector(52.f, 52.f, 52.f));
+			Prop(ERealMesh::Cylinder, ERealFinish::Paper, 0, Middle + FVector(0.f, 0.f, 50.f), FVector(5.f, 5.f, 14.f));
 			return true;
 		case Zzt::Energizer:
-			Prop(ERealMesh::Sphere, ERealFinish::Orb, C, Middle + FVector(0.f, 0.f, 30.f), FVector(36.f, 36.f, 36.f));
+			Prop(ERealMesh::Sphere, ERealFinish::Orb, C, Middle + FVector(0.f, 0.f, 30.f), FVector(46.f, 46.f, 46.f));
 			Light(Middle + FVector(0.f, 0.f, 50.f), Tint(C), 10.f, 500.f);
 			return true;
 		default:
@@ -434,11 +434,10 @@ void AZztView3D::UploadReal()
 		}
 	}
 
-	// The props, one instanced component per mesh and finish and colour.
-	for (TPair<int32, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : PropComponents)
-	{
-		Pair.Value->ClearInstances();
-	}
+	// The props: plain mesh components, so any material draws on them
+	// (an instanced component needs materials marked for instancing, which
+	// the Starter Content's are not).
+	int32 Used = 0;
 	for (const FRealProp& P : Props)
 	{
 		UStaticMesh* StaticMesh = RealMeshes.IsValidIndex(static_cast<int32>(P.Mesh)) ? RealMeshes[static_cast<int32>(P.Mesh)].Get() : nullptr;
@@ -446,22 +445,25 @@ void AZztView3D::UploadReal()
 		{
 			continue;
 		}
-		const int32 Key = (static_cast<int32>(P.Mesh) * 16 + static_cast<int32>(P.Finish)) * 16 + (P.Color & 0x0F);
-		TObjectPtr<UInstancedStaticMeshComponent>& Component = PropComponents.FindOrAdd(Key);
-		if (!Component)
+		if (!PropComponents.IsValidIndex(Used))
 		{
-			Component = NewObject<UInstancedStaticMeshComponent>(this);
+			UStaticMeshComponent* Made = NewObject<UStaticMeshComponent>(this);
+			Made->SetMobility(EComponentMobility::Movable);
+			Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Made->SetupAttachment(Mesh);
+			Made->RegisterComponent();
+			PropComponents.Add(Made);
+		}
+		UStaticMeshComponent* Component = PropComponents[Used++];
+		if (Component->GetStaticMesh() != StaticMesh)
+		{
 			Component->SetStaticMesh(StaticMesh);
-			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			if (UMaterialInstanceDynamic* M = PropMaterial(P.Finish, P.Color))
-			{
-				for (int32 Slot = 0; Slot < StaticMesh->GetStaticMaterials().Num(); ++Slot)
-				{
-					Component->SetMaterial(Slot, M);
-				}
-			}
-			Component->SetupAttachment(Mesh);
-			Component->RegisterComponent();
+		}
+		UMaterialInstanceDynamic* Finish = PropMaterial(P.Finish, P.Color);
+		for (int32 Slot = 0; Slot < StaticMesh->GetStaticMaterials().Num(); ++Slot)
+		{
+			// Own keeps the mesh's material: an override of null restores it.
+			Component->SetMaterial(Slot, Finish);
 		}
 		// Scale the mesh to the size asked for, then stand its lowest point on
 		// the base, whichever way it is turned.
@@ -471,7 +473,12 @@ void AZztView3D::UploadReal()
 		const FTransform Shape(P.Rotation, FVector::ZeroVector, Scale);
 		const FBox Placed = Bounds.TransformBy(Shape);
 		const FVector Offset(-Placed.GetCenter().X, -Placed.GetCenter().Y, -Placed.Min.Z);
-		Component->AddInstance(FTransform(P.Rotation, P.Base + Offset, Scale));
+		Component->SetRelativeTransform(FTransform(P.Rotation, P.Base + Offset, Scale));
+		Component->SetVisibility(true);
+	}
+	for (int32 I = Used; I < PropComponents.Num(); ++I)
+	{
+		PropComponents[I]->SetVisibility(false);
 	}
 
 	// The lights, brightest first when there are more than the pool holds.
@@ -529,8 +536,8 @@ void AZztView3D::UploadReal()
 			UParticleSystemComponent* Fire = NewObject<UParticleSystemComponent>(this);
 			Fire->SetTemplate(FireSystem);
 			Fire->SetupAttachment(Mesh);
-			Fire->SetRelativeLocation(ToUnreal(X + 0.5f, 0.f, (Y + 0.5f) * TileDepth) + FVector(0.f, 0.f, 55.f));
-			Fire->SetRelativeScale3D(FVector(0.18f));
+			Fire->SetRelativeLocation(ToUnreal(X + 0.5f, 0.f, (Y + 0.5f) * TileDepth) + FVector(0.f, 0.f, 62.f));
+			Fire->SetRelativeScale3D(FVector(0.3f));
 			Fire->RegisterComponent();
 			Fire->ActivateSystem();
 			Fires.Add(Cell, Fire);
@@ -548,9 +555,9 @@ void AZztView3D::ClearReal()
 	Props.Reset();
 	LightSpots.Reset();
 	FireCells.Reset();
-	for (TPair<int32, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : PropComponents)
+	for (UStaticMeshComponent* Component : PropComponents)
 	{
-		Pair.Value->ClearInstances();
+		Component->SetVisibility(false);
 	}
 	for (UPointLightComponent* L : Lights)
 	{

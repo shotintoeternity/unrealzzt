@@ -9,6 +9,7 @@
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/SkyLight.h"
+#include "Engine/TextureCube.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -243,8 +244,22 @@ void AZztGameMode::ApplyPhotoreal(bool bOn)
 		if (USkyLightComponent* S = Sky->GetLightComponent())
 		{
 			S->SetMobility(EComponentMobility::Movable);
-			S->bRealTimeCapture = true;
-			S->SourceType = ESkyLightSourceType::SLS_CapturedScene;
+			// A photographed daylight sky, when the Starter Content is there,
+			// fills the shade the way a real one does; otherwise the sky the
+			// atmosphere draws is captured as it renders.
+			UTextureCube* Daylight = LoadObject<UTextureCube>(nullptr,
+				TEXT("/Game/StarterContent/HDRI/HDRI_Epic_Courtyard_Daylight.HDRI_Epic_Courtyard_Daylight"));
+			if (Daylight)
+			{
+				S->bRealTimeCapture = false;
+				S->SourceType = ESkyLightSourceType::SLS_SpecifiedCubemap;
+				S->SetCubemap(Daylight);
+			}
+			else
+			{
+				S->bRealTimeCapture = true;
+				S->SourceType = ESkyLightSourceType::SLS_CapturedScene;
+			}
 			S->SetIntensity(SkyIntensity);
 			S->RecaptureSky();
 		}
