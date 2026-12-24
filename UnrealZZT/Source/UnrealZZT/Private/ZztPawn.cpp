@@ -320,9 +320,11 @@ void AZztPawn::BindMask(UInputComponent* Input, const FKey& Key, uint16 Bit)
 
 void AZztPawn::BindPressed(UInputComponent* Input, const FKey& Key, TFunction<void()> Action, bool bRepeat)
 {
-	// On the title screen only the window keys act here; the menu keys go
-	// through TitleKey.
-	const bool bWindowKey = Key == EKeys::Enter || Key == EKeys::Escape || Key == EKeys::BackSpace;
+	// On the title screen only the window keys act here (the arrows, Shift
+	// and Space drive a text window too); the menu keys go through TitleKey.
+	const bool bWindowKey = Key == EKeys::Enter || Key == EKeys::Escape || Key == EKeys::BackSpace
+		|| Key == EKeys::Up || Key == EKeys::Down || Key == EKeys::Left || Key == EKeys::Right
+		|| Key == EKeys::LeftShift || Key == EKeys::RightShift || Key == EKeys::SpaceBar;
 	TFunction<void()> Guarded = [this, Action, bWindowKey]()
 	{
 		const AZztGameMode* M = GetMode();
