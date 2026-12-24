@@ -240,6 +240,15 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	});
 
 	// I: the orthographic isometric preset, an extra beside zztmmo's views.
+	// M: the photoreal DOS look, or zztmmo's flat one.
+	BindPressed(PlayerInputComponent, EKeys::M, [this]()
+	{
+		AZztGameMode* M = GetMode();
+		if (M && !PromptHasKeys())
+		{
+			M->TogglePhotoreal();
+		}
+	});
 	BindPressed(PlayerInputComponent, EKeys::I, [this]() { Rig.ToggleIsometric(); PushKeymask(); });
 	// The isometric view turns in quarter turns.
 	auto TurnIso = [this](int32 Steps)

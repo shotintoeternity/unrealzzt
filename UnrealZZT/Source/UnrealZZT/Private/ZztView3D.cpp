@@ -104,6 +104,8 @@ void AZztView3D::FQuads::Reset()
 	UV2.Reset();
 	UV3.Reset();
 	Colors.Reset();
+	Normals.Reset();
+	Tangents.Reset();
 }
 
 void AZztView3D::FQuads::Quad(const FVector (&Points)[4], uint8 Glyph, const FVector& Fg, const FVector& Bg, bool bOpaque, float Shade,
@@ -118,9 +120,16 @@ void AZztView3D::FQuads::Quad(const FVector (&Points)[4], uint8 Glyph, const FVe
 	const FVector2D UV[4] = {FVector2D(U0, V0), FVector2D(U1, V0), FVector2D(U1, V1), FVector2D(U0, V1)};
 	// The shade multiplies the display color, as the shader does, before the
 	// conversion to linear the unlit material expects.
-	const FVector FgLin = ToLinear(Fg * Shade);
-	const FVector BgLin = ToLinear(Bg * Shade);
+	const float FaceShade = bLit ? 1.f : Shade;
+	const FVector FgLin = ToLinear(Fg * FaceShade);
+	const FVector BgLin = ToLinear(Bg * FaceShade);
 	const int32 Base = Positions.Num();
+	// The face's frame for the lit look: the tangent runs along the glyph's
+	// U (left to right), the bitangent down its V, the normal out of the face.
+	const FVector P0 = AZztView3D::ToUnreal(Points[0]);
+	const FVector Tangent = (AZztView3D::ToUnreal(Points[1]) - P0).GetSafeNormal();
+	const FVector Bitangent = (AZztView3D::ToUnreal(Points[3]) - P0).GetSafeNormal();
+	const FVector Normal = FVector::CrossProduct(Tangent, Bitangent).GetSafeNormal();
 	for (int32 I = 0; I < 4; ++I)
 	{
 		Positions.Add(AZztView3D::ToUnreal(Points[I]));
@@ -129,6 +138,8 @@ void AZztView3D::FQuads::Quad(const FVector (&Points)[4], uint8 Glyph, const FVe
 		UV2.Add(FVector2D(FgLin.Z, BgLin.X));
 		UV3.Add(FVector2D(BgLin.Y, BgLin.Z));
 		Colors.Add(FLinearColor(0.f, bOpaque ? 1.f : 0.f, 0.f, 1.f));
+		Normals.Add(Normal);
+		Tangents.Add(FProcMeshTangent(Tangent, false));
 	}
 	Triangles.Append({Base, Base + 2, Base + 1, Base, Base + 3, Base + 2});
 }
@@ -148,6 +159,11 @@ AZztView3D::AZztView3D()
 	if (View3DMaterial.Succeeded())
 	{
 		BaseMaterial = View3DMaterial.Object;
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> LitView3DMaterial(TEXT("/Game/ZZT/M_View3DLit.M_View3DLit"));
+	if (LitView3DMaterial.Succeeded())
+	{
+		LitBaseMaterial = LitView3DMaterial.Object;
 	}
 }
 
@@ -201,6 +217,26 @@ void AZztView3D::BeginPlay()
 	{
 		UE_LOG(LogTemp, Error, TEXT("ZZT: /Game/ZZT/M_View3D is missing; run tools/make_view3d_material.py"));
 	}
+	if (LitBaseMaterial)
+	{
+		LitMaterial = UMaterialInstanceDynamic::Create(LitBaseMaterial, this);
+		if (Atlas)
+		{
+			LitMaterial->SetTextureParameterValue(TEXT("Atlas"), Atlas);
+		}
+	}
+}
+
+bool AZztView3D::SetPhotoreal(bool bOn)
+{
+	const bool bNext = bOn && LitMaterial != nullptr;
+	if (bNext != bPhotoreal)
+	{
+		bPhotoreal = bNext;
+		Mesh->SetCastShadow(bPhotoreal);
+		bDirty = true;
+	}
+	return bPhotoreal == bOn;
 }
 
 void AZztView3D::ApplyFrame(const FZztFrame& Frame)
@@ -315,6 +351,7 @@ void AZztView3D::Build()
 	};
 
 	FQuads Solid;
+	Solid.bLit = bPhotoreal;
 	Surroundings(Solid);
 	Cards.Reset();
 
@@ -463,11 +500,11 @@ void AZztView3D::Build()
 		}
 	}
 
-	Mesh->CreateMeshSection_LinearColor(0, Solid.Positions, Solid.Triangles, TArray<FVector>(), Solid.UV0, Solid.UV1, Solid.UV2, Solid.UV3,
-		Solid.Colors, TArray<FProcMeshTangent>(), false);
-	if (Material)
+	Mesh->CreateMeshSection_LinearColor(0, Solid.Positions, Solid.Triangles, Solid.Normals, Solid.UV0, Solid.UV1, Solid.UV2, Solid.UV3,
+		Solid.Colors, Solid.Tangents, false);
+	if (UMaterialInstanceDynamic* Face = FaceMaterial())
 	{
-		Mesh->SetMaterial(0, Material);
+		Mesh->SetMaterial(0, Face);
 	}
 }
 
@@ -485,6 +522,7 @@ void AZztView3D::BuildCards()
 	const FVector Right = GetActorTransform().InverseTransformVectorNoScale(FRotationMatrix(CameraRotation).GetUnitAxis(EAxis::Y));
 	const FVector Up = GetActorTransform().InverseTransformVectorNoScale(FRotationMatrix(CameraRotation).GetUnitAxis(EAxis::Z));
 	CardQuads.Reset();
+	CardQuads.bLit = bPhotoreal;
 	const FVector2D Corners[4] = {FVector2D(-0.5f, SpriteHeight), FVector2D(0.5f, SpriteHeight), FVector2D(0.5f, 0.f), FVector2D(-0.5f, 0.f)};
 	for (const FCard& Card : Cards)
 	{
@@ -503,11 +541,11 @@ void AZztView3D::BuildCards()
 		Mesh->ClearMeshSection(1);
 		return;
 	}
-	Mesh->CreateMeshSection_LinearColor(1, CardQuads.Positions, CardQuads.Triangles, TArray<FVector>(), CardQuads.UV0, CardQuads.UV1,
-		CardQuads.UV2, CardQuads.UV3, CardQuads.Colors, TArray<FProcMeshTangent>(), false);
-	if (Material)
+	Mesh->CreateMeshSection_LinearColor(1, CardQuads.Positions, CardQuads.Triangles, CardQuads.Normals, CardQuads.UV0, CardQuads.UV1,
+		CardQuads.UV2, CardQuads.UV3, CardQuads.Colors, CardQuads.Tangents, false);
+	if (UMaterialInstanceDynamic* Face = FaceMaterial())
 	{
-		Mesh->SetMaterial(1, Material);
+		Mesh->SetMaterial(1, Face);
 	}
 }
 

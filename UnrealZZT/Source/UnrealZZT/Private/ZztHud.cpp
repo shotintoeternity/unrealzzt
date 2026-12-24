@@ -134,7 +134,7 @@ void AZztHud::DrawPlay(const AZztGameMode* Mode, const AZztPawn* Pawn, AZztView3
 	{
 		Screen.UpdateSidebar(*Hud);
 	}
-	Screen.DrawView3DRows(bInWorld, Pawn->AtEyeLevel(), Rig.Facing);
+	Screen.DrawView3DRows(bInWorld, Pawn->AtEyeLevel(), Rig.Facing, Mode->IsPhotoreal(), Rig.bIsometric);
 	if (Mode->IsPaused())
 	{
 		// GAME.PAS:1518-1533: the label is written every frame; it is the

@@ -13,6 +13,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ProceduralMeshComponent.h"
 #include "ZztBoardModel.h"
 #include "ZztClassify.h"
 #include "ZztTextRuns.h"
@@ -50,6 +51,12 @@ public:
 
 	void SetFog(float NearUnits, float FarUnits);
 
+	// The photoreal DOS look: the board drawn with M_View3DLit, lit and
+	// shadowed by the scene, instead of zztmmo's flat-shaded unlit faces.
+	// Returns whether the look is available (the material exists).
+	bool SetPhotoreal(bool bOn);
+	bool IsPhotoreal() const { return bPhotoreal; }
+
 	const FZztBoardModel& GetModel() const { return Model; }
 
 	// The board's words (text_runs.ts), found at the last rebuild: the board
@@ -72,6 +79,11 @@ private:
 		TArray<FVector2D> UV2;
 		TArray<FVector2D> UV3;
 		TArray<FLinearColor> Colors;
+		TArray<FVector> Normals;
+		TArray<FProcMeshTangent> Tangents;
+		// Lit by the scene (the photoreal look): faces carry their true
+		// colors and a normal, and the light does the shading.
+		bool bLit = false;
 
 		void Reset();
 		// Four corners in top-left, top-right, bottom-right, bottom-left order
@@ -104,6 +116,15 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> Material;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> LitBaseMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> LitMaterial;
+
+	bool bPhotoreal = false;
+	UMaterialInstanceDynamic* FaceMaterial() const { return bPhotoreal ? LitMaterial.Get() : Material.Get(); }
 
 	UPROPERTY()
 	TObjectPtr<UTexture2D> Atlas;

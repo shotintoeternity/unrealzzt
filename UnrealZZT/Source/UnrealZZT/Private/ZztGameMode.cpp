@@ -2,6 +2,13 @@
 
 #include "Engine/Engine.h"
 #include "Engine/PostProcessVolume.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "ZztView3D.h"
 #include "ZztConnection.h"
@@ -65,6 +72,13 @@ void AZztGameMode::StartPlay()
 		ShowTitle(Connection->UrlWorld());
 	}
 
+	bool bStoredPhotoreal = false;
+	GConfig->GetBool(TEXT("ZZTMMO"), TEXT("Photoreal"), bStoredPhotoreal, GGameUserSettingsIni);
+	if (bStoredPhotoreal || FParse::Param(FCommandLine::Get(), TEXT("ZztPhotoreal")))
+	{
+		ApplyPhotoreal(true);
+	}
+
 	// The PC speaker, playing for the whole session.
 	Speaker = MakeShared<FZztSpeaker, ESPMode::ThreadSafe>(48000);
 	SpeakerWave = NewObject<UZztSoundWave>(this);
@@ -94,6 +108,7 @@ void AZztGameMode::SetUpPicture()
 	// or gamut expansion, no bloom, vignette, grain or motion blur, and no
 	// temporal smearing of the nearest-sampled glyphs (antialias: false).
 	APostProcessVolume* Volume = GetWorld()->SpawnActor<APostProcessVolume>();
+	Picture = Volume;
 	if (Volume)
 	{
 		Volume->bUnbound = true;
@@ -125,6 +140,96 @@ void AZztGameMode::SetUpPicture()
 	if (IConsoleVariable* AA = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
 	{
 		AA->Set(0, ECVF_SetByCode);
+	}
+}
+
+void AZztGameMode::TogglePhotoreal()
+{
+	ApplyPhotoreal(!bPhotoreal);
+	GConfig->SetBool(TEXT("ZZTMMO"), TEXT("Photoreal"), bPhotoreal, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void AZztGameMode::ApplyPhotoreal(bool bOn)
+{
+	if (!View || !View->SetPhotoreal(bOn))
+	{
+		if (bOn)
+		{
+			UE_LOG(LogZzt, Warning, TEXT("photoreal look unavailable: run tools/make_view3d_lit_material.py"));
+		}
+		bOn = false;
+	}
+	bPhotoreal = bOn;
+	UWorld* World = GetWorld();
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (bOn && !Sun)
+	{
+		// A late-afternoon sun from the south-east, so walls throw their
+		// shadows to the north-west across the board. One lux of sun is one
+		// unit of brightness at the fixed exposure, so about three lights a
+		// white face to white.
+		Sun = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector(3000.f, 2200.f, 3000.f), FRotator(-48.f, -135.f, 0.f), Params);
+		if (UDirectionalLightComponent* L = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
+		{
+			L->SetMobility(EComponentMobility::Movable);
+			L->SetIntensity(3.6f);
+			L->SetLightColor(FLinearColor(1.f, 0.95f, 0.86f));
+			L->SetAtmosphereSunLight(true);
+			L->SetCastShadows(true);
+			L->SetDynamicShadowDistanceMovableLight(12000.f);
+			L->SetDynamicShadowCascades(4);
+		}
+		Atmosphere = World->SpawnActor<ASkyAtmosphere>(ASkyAtmosphere::StaticClass(), FTransform::Identity, Params);
+		Sky = World->SpawnActor<ASkyLight>(ASkyLight::StaticClass(), FVector(3000.f, 2200.f, 500.f), FRotator::ZeroRotator, Params);
+		if (USkyLightComponent* S = Sky->GetLightComponent())
+		{
+			S->SetMobility(EComponentMobility::Movable);
+			S->bRealTimeCapture = true;
+			S->SourceType = ESkyLightSourceType::SLS_CapturedScene;
+			S->SetIntensity(1.2f);
+			S->RecaptureSky();
+		}
+		HeightFog = World->SpawnActor<AExponentialHeightFog>(AExponentialHeightFog::StaticClass(), FVector(0.f, 0.f, -200.f), FRotator::ZeroRotator, Params);
+		if (UExponentialHeightFogComponent* F = HeightFog->GetComponent())
+		{
+			F->SetFogDensity(0.012f);
+			F->SetFogHeightFalloff(0.4f);
+			F->SetStartDistance(1500.f);
+		}
+	}
+	for (AActor* Actor : TArray<AActor*>{Sun, Sky, Atmosphere, HeightFog})
+	{
+		if (Actor)
+		{
+			Actor->SetActorHiddenInGame(!bOn);
+			Actor->GetRootComponent()->SetVisibility(bOn, true);
+		}
+	}
+	if (Picture)
+	{
+		FPostProcessSettings& P = Picture->Settings;
+		// The flat look keeps the EGA values exact; the photoreal one is a
+		// photograph of the board: filmic tone, bloom on the glowing ink,
+		// ambient occlusion in the corners, a little vignette, Lumen light.
+		P.ToneCurveAmount = bOn ? 1.f : 0.f;
+		P.BloomIntensity = bOn ? 0.45f : 0.f;
+		P.VignetteIntensity = bOn ? 0.3f : 0.f;
+		P.bOverride_AmbientOcclusionIntensity = bOn;
+		P.AmbientOcclusionIntensity = 0.65f;
+		P.bOverride_AmbientOcclusionRadius = bOn;
+		P.AmbientOcclusionRadius = 120.f;
+		P.bOverride_DynamicGlobalIlluminationMethod = bOn;
+		P.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::Lumen;
+		P.bOverride_ReflectionMethod = bOn;
+		P.ReflectionMethod = EReflectionMethod::Lumen;
+	}
+	if (IConsoleVariable* AA = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
+	{
+		// Temporal super resolution smooths the lit edges; the flat look keeps
+		// every glyph texel sharp.
+		AA->Set(bOn ? 4 : 0, ECVF_SetByCode);
 	}
 }
 

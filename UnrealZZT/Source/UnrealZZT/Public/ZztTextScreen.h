@@ -43,7 +43,7 @@ public:
 
 	// main.ts drawView3DRows: the 3 key's row, and in the world the camera
 	// keys and the north needle.
-	void DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing);
+	void DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing, bool bPhotoreal = false, bool bIsometric = false);
 
 	// textwindow.ts renderTextWindow: frame and lines. LinePos is 1-based.
 	void DrawTextWindow(const FString& Title, const TArray<FString>& Lines, int32 LinePos, bool bViewingFile = false);

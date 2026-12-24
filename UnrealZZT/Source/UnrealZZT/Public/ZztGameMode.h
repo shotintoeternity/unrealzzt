@@ -59,6 +59,12 @@ public:
 	// Once a frame, from the HUD: the title's stream and the timers.
 	void FrameTick();
 
+	// The photoreal DOS look (M): the board lit by a sun and sky, with
+	// shadows, bloom and filmic tone, instead of zztmmo's flat EGA faces.
+	// Remembered between runs.
+	void TogglePhotoreal();
+	bool IsPhotoreal() const { return bPhotoreal; }
+
 	// The player's latest sidebar numbers, once a frame has carried them.
 	const FZztHud* GetHud() const { return bHaveHud ? &LastHud : nullptr; }
 
@@ -126,6 +132,19 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<class UZztTitle> Title;
+
+	UPROPERTY()
+	TObjectPtr<class APostProcessVolume> Picture;
+	UPROPERTY()
+	TObjectPtr<class ADirectionalLight> Sun;
+	UPROPERTY()
+	TObjectPtr<class ASkyLight> Sky;
+	UPROPERTY()
+	TObjectPtr<class ASkyAtmosphere> Atmosphere;
+	UPROPERTY()
+	TObjectPtr<class AExponentialHeightFog> HeightFog;
+	bool bPhotoreal = false;
+	void ApplyPhotoreal(bool bOn);
 	bool bOnTitle = false;
 	TSharedPtr<struct FZztWorldSearch> WorldSearch;
 	TSharedPtr<struct FZztColorPicker> ColorPicker;
