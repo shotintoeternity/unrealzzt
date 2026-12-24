@@ -72,8 +72,11 @@ public:
 	// down across the cards, where letters overlap and stop reading as words.
 	void SetFlatText(bool bOn) { if (bOn != bFlatText) { bFlatText = bOn; bDirty = true; } }
 
-	// A dark room: the board shows squares the player cannot see.
-	bool IsDark() const { return FogCells > 0; }
+	// A dark room: the board shows squares the player cannot see. Those
+	// arrive as a grey light shade, which a wall can be drawn with too, so a
+	// board counts as dark only when most of it is hidden (a torch shows
+	// about fifty squares of the 1500).
+	bool IsDark() const { return FogCells >= 200; }
 
 	const FZztBoardModel& GetModel() const { return Model; }
 
