@@ -12,6 +12,9 @@ required, and is given here with thanks.
 | Bear | White Bear (Low poly) | https://opengameart.org/content/white-bear-low-poly |
 | Shark | Shark (low poly) | https://opengameart.org/content/shark-low-poly |
 | Slime | FBX + Blend LowPoly animated slime | https://opengameart.org/content/fbx-blend-lowpoly-animated-slime |
+| Ruffian | Animated Human Low Poly, by Quaternius | https://opengameart.org/content/animated-human-low-poly |
+| Spinning gun | Eye Bot | https://opengameart.org/content/eye-bot-1 |
+| Pusher | Animated LowPoly Robot, by Quaternius | https://opengameart.org/content/animated-lowpoly-robot |
 
 They are fetched and imported by `infra/runpod/creature-models.sh`, not kept
 in the repository.

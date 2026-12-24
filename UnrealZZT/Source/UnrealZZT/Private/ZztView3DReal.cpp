@@ -573,10 +573,11 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			// An imported model, fitted to its square: a bear stands larger.
 			const float Fit = Cell.Element == Zzt::Bear ? 120.f : Cell.Element == Zzt::CentipedeSegment ? 60.f : 95.f;
 			// In its DOS colour, which is how ZZT tells its creatures apart:
-			// beasts in a coat of that colour, slime glossy in it; a shark
-			// keeps its own grey.
+			// beasts and ruffians in a coat of that colour, slime glossy in it;
+			// a shark keeps its own grey, and the machines are iron.
 			const ERealFinish Coat = Cell.Element == Zzt::Slime ? ERealFinish::Gloss
-				: Cell.Element == Zzt::Shark ? ERealFinish::Own : ERealFinish::Hide;
+				: Cell.Element == Zzt::Shark ? ERealFinish::Own
+				: Cell.Element == Zzt::SpinningGun || Cell.Element == Zzt::Pusher ? ERealFinish::Iron : ERealFinish::Hide;
 			FRealProp& P = Props.Add_GetRef({ERealMesh::Cube, Coat, C, Middle, FVector(Fit, Fit * TileDepth, Fit), Facing});
 			P.Model = Model->Get();
 			return true;

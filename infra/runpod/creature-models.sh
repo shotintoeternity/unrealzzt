@@ -11,6 +11,9 @@ cd $M/src
 for f in tiger.zip Bear.7z Shark.7z Slime_1.zip cat.zip; do
 	[ -s $f ] || curl -sfL -o $f https://opengameart.org/sites/default/files/$f
 done
+[ -s human.zip ] || curl -sfL -o human.zip "https://opengameart.org/sites/default/files/Animated%20Human%20by%20%40Quaternius_0.zip"
+[ -s eyebot.zip ] || curl -sfL -o eyebot.zip "https://opengameart.org/sites/default/files/Robot_eye.zip"
+[ -s robot.zip ] || curl -sfL -o robot.zip "https://opengameart.org/sites/default/files/Animated%20Robot%20-%20Oct%202018.zip"
 for f in *.zip; do unzip -oq "$f" -d "${f%.*}"; done
 for f in *.7z; do 7z x -y -o"${f%.*}" "$f" > /dev/null; done
 if [ ! -x $M/blender/blender ]; then
@@ -23,6 +26,9 @@ conv cat/cat_2-80.blend Lion
 conv Bear/Bear.blend Bear
 conv Shark/Shark-NEW.blend Shark
 cp $M/src/Slime_1/Slime.fbx $M/out/Slime.fbx
+cp "$M/src/human/Animated Human by @Quaternius/FBX/Animated Human.fbx" $M/out/Ruffian.fbx
+cp $M/src/eyebot/Robot_Eye.fbx $M/out/SpinningGun.fbx
+cp "$M/src/robot/Animated Robot - Oct 2018/FBX/Robot.fbx" $M/out/Pusher.fbx
 $HOME/UE_5.5/Engine/Binaries/Linux/UnrealEditor-Cmd $P/UnrealZZT.uproject -run=pythonscript \
 	-script="$REPO/tools/import_creatures.py $M/out" -unattended -nullrhi -nosplash
 ls $P/Content/Creatures
