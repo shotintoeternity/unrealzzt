@@ -105,7 +105,7 @@ bool FZztIsometricView::RunTest(const FString&)
 	TestTrue(TEXT("flat lens"), Pose.bOrthographic);
 	TestEqual(TEXT("default frame"), Pose.OrthoWidth, FZztCameraRig::IsoWidthDefault);
 	TestTrue(TEXT("quarter 0 looks from the south-east"), Pose.Eye.X > Pose.Look.X && Pose.Eye.Z > Pose.Look.Z);
-	TestEqual(TEXT("follows the player"), Pose.Look.X, 30.f, 0.01f);
+	TestEqual(TEXT("follows the player"), Pose.Look.X, 30.0, 0.01);
 	TestFalse(TEXT("the wheel never enters first person"), Rig.Zoom(-5000.f));
 	TestEqual(TEXT("zoom stops at the closest frame"), Rig.IsoWidth, FZztCameraRig::IsoWidthMin);
 	Rig.RotateIsometric(1);
@@ -117,7 +117,7 @@ bool FZztIsometricView::RunTest(const FString&)
 	Rig.RotateIsometric(-2);
 	TestEqual(TEXT("wraps"), Rig.IsoQuarter, 3);
 	// Up in quarter 3 (looking from the north-east) walks west.
-	TestEqual(TEXT("arrows turn with the view"), ZztInput3D::FacingMask(Zzt::MaskUp, Rig.IsoQuarter), Zzt::MaskLeft);
+	TestEqual(TEXT("arrows turn with the view"), static_cast<int32>(ZztInput3D::FacingMask(Zzt::MaskUp, Rig.IsoQuarter)), static_cast<int32>(Zzt::MaskLeft));
 	return true;
 }
 
