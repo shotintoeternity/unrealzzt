@@ -326,9 +326,12 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 	{
 		Props.Add({Mesh, Finish, Color, Base, Size, Rotation});
 	};
+	// This look is exposed for the Starter Content's light textures, well
+	// below the diorama, so its lights burn brighter to read the same.
+	constexpr float RealLightScale = 4.f;
 	auto Light = [&](const FVector& At, const FVector& Color, float Candelas, float Radius, bool bShadows = true)
 	{
-		LightSpots.Add({At, FLinearColor(Color.X, Color.Y, Color.Z), Candelas, Radius, bShadows});
+		LightSpots.Add({At, FLinearColor(Color.X, Color.Y, Color.Z), Candelas * RealLightScale, Radius, bShadows});
 	};
 
 	// The machines, known by their element: a blink wall's ray is drawn
@@ -395,8 +398,10 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		RealFloor(ERealSurface::Water, X, Y, FVector(0.02f, 0.08f, 0.22f), RealWaterDepth);
 		return true;
 	case EZztCellKind::Fog:
-		// A square the dark hides: shadowy slate, for a torch to find.
-		RealFloor(ERealSurface::Slate, X, Y, FVector(0.02f, 0.02f, 0.025f));
+		// A square the dark hides: grey slate, which only light shows, so a
+		// burning torch pools its light on the stone round it and the rest
+		// stays dark. What is on the square stays hidden.
+		RealFloor(ERealSurface::Slate, X, Y, FVector(0.25f, 0.25f, 0.27f));
 		return true;
 	case EZztCellKind::Line:
 	{

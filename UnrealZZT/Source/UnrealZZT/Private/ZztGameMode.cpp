@@ -364,11 +364,13 @@ void AZztGameMode::UpdateDarkness()
 	// player's own square shows, so the glimmer reaches little further.
 	const bool bTorch = bHaveHud && LastHud.TorchTicks > 0;
 	const FVector At = AZztView3D::ToUnreal(Connection->GetMyX() - 0.5f, 1.2f, (Connection->GetMyY() - 0.5f) * AZztView3D::TileDepth);
-	Lantern->SetActorLocation(At);
+	// At is in the board's own space; the board stands where its actor does.
+	Lantern->SetActorLocation(View->GetActorTransform().TransformPosition(At));
 	if (UPointLightComponent* P = Cast<UPointLightComponent>(Lantern->GetLightComponent()))
 	{
 		P->SetVisibility(true);
-		P->SetIntensity(bTorch ? 45.f : 3.f);
+		// True photoreal is exposed lower, so its lantern burns brighter.
+		P->SetIntensity((bTorch ? 45.f : 3.f) * (bReal ? 4.f : 1.f));
 		P->SetAttenuationRadius(bTorch ? 800.f : 180.f);
 	}
 }
