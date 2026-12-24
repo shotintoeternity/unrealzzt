@@ -134,6 +134,12 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 		{
 			View->SetRoster(Frame.Players);
 			Roster = Frame.Players;
+			// The players hint, only once someone other than this player is here.
+			const int64 Self = Connection ? Connection->GetPlayerId() : 0;
+			if (Roster.ContainsByPredicate([Self](const FZztPlayer& P) { return P.Id != Self && P.Id != 0; }))
+			{
+				TryShowHint(TEXT("players"));
+			}
 		}
 	}
 	if (Frame.bSnapshot && Frame.BoardId != LastBoardId)
@@ -168,6 +174,10 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 			Line = FString::Printf(TEXT("<%s> %s"), *Frame.ChatFrom, *Frame.ChatText);
 		}
 		AddChatLine(Line, Frame.ChatFrom, Frame.ChatPlayerId);
+		if (!Frame.bChatPrivate && Frame.ChatPlayerId != 0 && Connection && Frame.ChatPlayerId != Connection->GetPlayerId())
+		{
+			TryShowHint(TEXT("chat"));
+		}
 	}
 	if (!Frame.ResultType.IsEmpty())
 	{
@@ -292,6 +302,13 @@ void AZztGameMode::HandleEvent(const FZztProtocolEvent& Event)
 		Lines.Add(Event.Error.IsEmpty() ? FString::Printf(TEXT("  Saved as %s.SAV"), *Event.Filename) : FString::Printf(TEXT("  Not saved: %s"), *Event.Error));
 		Lines.Add(FString());
 		Scrolls.OfferWindow(TEXT("Saving"), Lines, true);
+	}
+	else if (Event.Type == TEXT("death"))
+	{
+		if (IsMine(Event))
+		{
+			TryShowHint(TEXT("death"));
+		}
 	}
 	else if (Event.Type == TEXT("quitPrompt"))
 	{
@@ -498,7 +515,35 @@ void AZztGameMode::ChatChar(TCHAR Ch)
 
 FString AZztGameMode::GetChatLine() const
 {
-	return GetWorld() && GetWorld()->GetRealTimeSeconds() < ChatLineUntil ? ChatLine : FString();
+	if (!GetWorld())
+	{
+		return FString();
+	}
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (Now < HintLineUntil)
+	{
+		return HintLine;
+	}
+	return Now < ChatLineUntil ? ChatLine : FString();
+}
+
+void AZztGameMode::TryShowHint(const FString& Key)
+{
+	if (SeenHints.Contains(Key))
+	{
+		return;
+	}
+	static const TMap<FString, FString> Hints = {
+		{TEXT("players"), TEXT("That other face is a real person - C chats")},
+		{TEXT("death"), TEXT("You respawn. Your things stay yours.")},
+		{TEXT("chat"), TEXT("C opens chat. Someone just spoke.")},
+	};
+	if (const FString* Text = Hints.Find(Key))
+	{
+		SeenHints.Add(Key);
+		HintLine = *Text;
+		HintLineUntil = GetWorld()->GetRealTimeSeconds() + 6.0;
+	}
 }
 
 bool AZztGameMode::PromptKey(const FKey& Key)

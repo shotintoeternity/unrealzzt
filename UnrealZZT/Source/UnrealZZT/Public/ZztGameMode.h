@@ -84,7 +84,8 @@ public:
 	void OpenChat();
 	void ChatChar(TCHAR Ch);
 	const TArray<FString>& GetChatHistory() const { return ChatHistory; }
-	// The line to show on the bottom row, or empty.
+	// The line to show on the bottom row, or empty: a first-time hint for six
+	// seconds, else the newest chat line for five.
 	FString GetChatLine() const;
 
 private:
@@ -124,6 +125,12 @@ private:
 	};
 	TArray<FChatEntry> ChatEntries;
 	TSet<int64> BlockedIds;
+	// first_time_hints.ts: shown once each; a guest's record lives for the
+	// session only (zztmmo keeps it in sessionStorage).
+	TSet<FString> SeenHints;
+	FString HintLine;
+	double HintLineUntil = 0.0;
+	void TryShowHint(const FString& Key);
 	FString PromptMessage;
 	// The outgoing board's cells, the shuffled fill/reveal order (each cell's
 	// position in it), and when the transition started; Start < 0 for none.
