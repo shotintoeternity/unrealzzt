@@ -768,7 +768,7 @@ void AZztGameMode::PlayWorld()
 	LastBoardId = -1;
 	Roster.Reset();
 	Connection->Reset();
-	Connection->Connect(TEXT("Unreal"), Title->GetWorld());
+	Connection->Connect(TEXT("Unreal"), Title->GetWorldName());
 }
 
 void AZztGameMode::LeaveToTitle()
@@ -787,7 +787,7 @@ void AZztGameMode::LeaveToTitle()
 	ChatEntries.Reset();
 	ChatLineUntil = 0.0;
 	HintLineUntil = 0.0;
-	ShowTitle(Title->GetWorld());
+	ShowTitle(Title->GetWorldName());
 }
 
 void AZztGameMode::ShowWorlds()
@@ -890,7 +890,7 @@ bool AZztGameMode::TitleKey(const FKey& Key)
 	{
 		return false;
 	}
-	const FString Enc = FGenericPlatformHttp::UrlEncode(Title->GetWorld());
+	const FString Enc = FGenericPlatformHttp::UrlEncode(Title->GetWorldName());
 	if (Key == EKeys::P)
 	{
 		PlayWorld();
@@ -905,7 +905,7 @@ bool AZztGameMode::TitleKey(const FKey& Key)
 	}
 	else if (Key == EKeys::H)
 	{
-		OpenFetchedWindow(TEXT("/api/highscores?world=") + Enc, TEXT("High scores for ") + Title->GetWorld());
+		OpenFetchedWindow(TEXT("/api/highscores?world=") + Enc, TEXT("High scores for ") + Title->GetWorldName());
 	}
 	else if (Key == EKeys::F)
 	{

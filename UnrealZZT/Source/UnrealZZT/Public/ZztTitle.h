@@ -44,7 +44,7 @@ public:
 	void FetchLines(const FString& Path, TFunction<void(bool bOk, const FString& Title, const TArray<FString>& Lines)> OnDone);
 
 	// The world the title shows: its file name, as /api/title answers it.
-	const FString& GetWorld() const { return World; }
+	const FString& GetWorldName() const { return World; }
 	uint8 ChAt(int32 X, int32 Y) const { return Ch[Y * BoardCols + X]; }
 	uint8 ColorAt(int32 X, int32 Y) const { return Color[Y * BoardCols + X]; }
 

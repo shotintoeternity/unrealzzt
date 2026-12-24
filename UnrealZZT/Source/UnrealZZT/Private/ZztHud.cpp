@@ -55,7 +55,7 @@ void AZztHud::DrawHUD()
 				Screen.Set(X, Y, TitleScreen->ChAt(X, Y), TitleScreen->ColorAt(X, Y));
 			}
 		}
-		Screen.DrawTitleSidebar(TitleScreen->GetWorld(), TitleScreen->Occupancy, TitleScreen->EditorOccupancy);
+		Screen.DrawTitleSidebar(TitleScreen->GetWorldName(), TitleScreen->Occupancy, TitleScreen->EditorOccupancy);
 	}
 	else
 	{

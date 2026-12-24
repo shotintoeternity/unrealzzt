@@ -21,7 +21,7 @@ public:
 
 private:
 	// The board and sidebar while playing.
-	void DrawPlay(const class AZztGameMode* Mode, const class AZztPawn* Pawn, class AZztView3D* View, const struct FZztCameraRig& Rig, bool bInWorld, bool bBlinkOn);
+	void DrawPlay(const class AZztGameMode* Mode, const class AZztPawn* Pawn, class AZztView3D* View, const class FZztCameraRig& Rig, bool bInWorld, bool bBlinkOn);
 	// Text windows and sidebar prompts, over either screen.
 	void DrawWindows(const class AZztGameMode* Mode, bool bBlinkOn);
 	void DrawCells(const class AZztGameMode* Mode, class UTexture2D* Atlas);
