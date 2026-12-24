@@ -25,9 +25,11 @@ public:
 	void Connect(const FString& PlayerName);
 	void Close();
 
-	// Sends the held keys. Only a change is sent: the server keeps applying
-	// the last input every tick until it hears otherwise.
-	void SendKeymask(uint16 Keymask);
+	// Sends the held keys. The server consumes each tick's input
+	// (websocket_server.go takes inst.Inputs and starts a fresh map), so a
+	// held key is re-sent on the sampler (bResend) and a change at once; a
+	// zero is sent once, when the last key is let go.
+	void SendKeymask(uint16 Keymask, bool bResend = false);
 
 	// Sends a command key with no movement held, whatever was sent last. The
 	// caller sends the keymask again after a tick, or the server goes on

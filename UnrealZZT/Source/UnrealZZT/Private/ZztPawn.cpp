@@ -105,6 +105,11 @@ void AZztPawn::Tick(float DeltaSeconds)
 	{
 		PushKeymask();
 	}
+	else if (Now >= NextSample)
+	{
+		NextSample = Now + SamplerSeconds;
+		PushKeymask(true);
+	}
 
 	// A ghost flies itself on the arrows, in the frame it is looking through.
 	float BodyX = 0.f;
@@ -433,7 +438,7 @@ void AZztPawn::Release(uint16 Bit)
 	PushKeymask();
 }
 
-void AZztPawn::PushKeymask()
+void AZztPawn::PushKeymask(bool bResend)
 {
 	if (CommandUntil > 0.0)
 	{
@@ -454,5 +459,5 @@ void AZztPawn::PushKeymask()
 			Mask = ZztInput3D::FacingMask(Mask, Rig.Facing);
 		}
 	}
-	Mode->GetConnection()->SendKeymask(Mask);
+	Mode->GetConnection()->SendKeymask(Mask, bResend);
 }

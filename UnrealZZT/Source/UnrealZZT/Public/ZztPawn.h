@@ -38,7 +38,7 @@ private:
 	void PressCommandKey(uint8 Key);
 	void Press(uint16 Bit);
 	void Release(uint16 Bit);
-	void PushKeymask();
+	void PushKeymask(bool bResend = false);
 
 	// W and S: at eye level they walk (as the up and down arrows, read in the
 	// body's frame); pulled back they tilt the camera. A and D turn.
@@ -70,4 +70,9 @@ private:
 	// A command key in flight: until this time the keymask is held back so
 	// it does not replace the key before the server has read it.
 	double CommandUntil = 0.0;
+
+	// main.ts's input sampler: the held keys go out again every 55 ms, twice
+	// a tick, because the server forgets each tick's input once it has used it.
+	static constexpr double SamplerSeconds = 0.055;
+	double NextSample = 0.0;
 };

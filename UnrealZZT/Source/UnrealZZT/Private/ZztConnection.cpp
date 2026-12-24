@@ -87,9 +87,14 @@ void UZztConnection::HandleMessage(const FString& Message)
 	OnFrame.Broadcast(Frame);
 }
 
-void UZztConnection::SendKeymask(uint16 Keymask)
+void UZztConnection::SendKeymask(uint16 Keymask, bool bResend)
 {
-	if (!IsConnected() || PlayerId == 0 || Keymask == LastKeymask)
+	if (!IsConnected() || PlayerId == 0)
+	{
+		return;
+	}
+	// main.ts sendInput: nothing to say when nothing is held and nothing was.
+	if (Keymask == LastKeymask && (!bResend || Keymask == 0))
 	{
 		return;
 	}
