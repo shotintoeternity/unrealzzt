@@ -11,6 +11,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Misc/PackageName.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Particles/ParticleSystem.h"
@@ -195,6 +196,25 @@ void AZztView3D::LoadReal()
 	for (const TCHAR* Path : MeshPaths)
 	{
 		RealMeshes.Add(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s%s"), Starter, Path)));
+	}
+	// Creature models, where they have been imported
+	// (tools/import_creatures.py); the rest keep their figures.
+	const TPair<uint8, const TCHAR*> CreatureNames[] = {
+		{Zzt::Lion, TEXT("Lion")}, {Zzt::Tiger, TEXT("Tiger")}, {Zzt::Bear, TEXT("Bear")}, {Zzt::Ruffian, TEXT("Ruffian")},
+		{Zzt::CentipedeHead, TEXT("CentipedeHead")}, {Zzt::CentipedeSegment, TEXT("CentipedeSegment")}, {Zzt::Shark, TEXT("Shark")},
+		{Zzt::Slime, TEXT("Slime")}, {Zzt::SpinningGun, TEXT("SpinningGun")}, {Zzt::Pusher, TEXT("Pusher")},
+	};
+	CreatureModels.Reset();
+	for (const TPair<uint8, const TCHAR*>& Creature : CreatureNames)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Creatures/%s.%s"), Creature.Value, Creature.Value);
+		if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Creatures/%s"), Creature.Value)))
+		{
+			if (UStaticMesh* Model = LoadObject<UStaticMesh>(nullptr, *Path))
+			{
+				CreatureModels.Add(Creature.Key, Model);
+			}
+		}
 	}
 	FireSystem = LoadObject<UParticleSystem>(nullptr, *FString::Printf(TEXT("%s/Particles/P_Fire.P_Fire"), Starter));
 	if (!RealMeshes[static_cast<int32>(ERealMesh::Cube)])
@@ -432,6 +452,14 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		{
 			return Middle + Facing.RotateVector(FVector(Forward, 0.f, 0.f)) + FVector(0.f, 0.f, Up);
 		};
+		if (const TObjectPtr<UStaticMesh>* Model = CreatureModels.Find(Cell.Element))
+		{
+			// An imported model, fitted to its square: a bear stands larger.
+			const float Fit = Cell.Element == Zzt::Bear ? 120.f : Cell.Element == Zzt::CentipedeSegment ? 60.f : 95.f;
+			FRealProp& P = Props.Add_GetRef({ERealMesh::Cube, ERealFinish::Own, C, Middle, FVector(Fit, Fit * TileDepth, Fit), Facing});
+			P.Model = Model->Get();
+			return true;
+		}
 		switch (Cell.Element)
 		{
 		case Zzt::Lion:
@@ -533,7 +561,8 @@ void AZztView3D::UploadReal()
 	int32 Used = 0;
 	for (const FRealProp& P : Props)
 	{
-		UStaticMesh* StaticMesh = RealMeshes.IsValidIndex(static_cast<int32>(P.Mesh)) ? RealMeshes[static_cast<int32>(P.Mesh)].Get() : nullptr;
+		UStaticMesh* StaticMesh = P.Model ? P.Model
+			: RealMeshes.IsValidIndex(static_cast<int32>(P.Mesh)) ? RealMeshes[static_cast<int32>(P.Mesh)].Get() : nullptr;
 		if (!StaticMesh)
 		{
 			continue;
@@ -568,7 +597,11 @@ void AZztView3D::UploadReal()
 		// the base, whichever way it is turned.
 		const FBox Bounds = StaticMesh->GetBoundingBox();
 		const FVector Extent = Bounds.GetSize();
-		const FVector Scale(P.Size.X / FMath::Max(Extent.X, 1.0), P.Size.Y / FMath::Max(Extent.Y, 1.0), P.Size.Z / FMath::Max(Extent.Z, 1.0));
+		FVector Scale(P.Size.X / FMath::Max(Extent.X, 1.0), P.Size.Y / FMath::Max(Extent.Y, 1.0), P.Size.Z / FMath::Max(Extent.Z, 1.0));
+		if (P.Model)
+		{
+			Scale = FVector(Scale.GetMin());
+		}
 		const FTransform Shape(P.Rotation, FVector::ZeroVector, Scale);
 		const FBox Placed = Bounds.TransformBy(Shape);
 		const FVector Offset(-Placed.GetCenter().X, -Placed.GetCenter().Y, -Placed.Min.Z);

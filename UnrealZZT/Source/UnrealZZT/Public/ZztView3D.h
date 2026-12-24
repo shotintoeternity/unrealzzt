@@ -169,6 +169,9 @@ private:
 		FVector Base; // Unreal space, where the prop stands
 		FVector Size; // centimetres across, deep and high, before rotation
 		FRotator Rotation;
+		// An imported model, drawn instead of Mesh and scaled evenly to fit
+		// inside Size rather than stretched to it.
+		UStaticMesh* Model = nullptr;
 	};
 	struct FRealLight
 	{
@@ -224,6 +227,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UParticleSystem> FireSystem;
+
+	// Imported creature models under /Game/Creatures, by element.
+	UPROPERTY()
+	TMap<uint8, TObjectPtr<UStaticMesh>> CreatureModels;
 
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> Mesh;
