@@ -631,33 +631,91 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			return true;
 		}
 		case Zzt::CentipedeHead:
-		{
-			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle, FVector(48.f, 48.f, 40.f));
-			const FVector Side = Facing.RotateVector(FVector(0.f, 1.f, 0.f));
-			for (const float Sign : {-1.f, 1.f})
-			{
-				Prop(ERealMesh::Sphere, ERealFinish::Iron, 0, Ahead(20.f, 26.f) + Side * (9.f * Sign), FVector(8.f, 8.f, 8.f));
-				// Mandibles, curving in at the front.
-				Prop(ERealMesh::Cone, ERealFinish::Iron, 0, Ahead(26.f, 6.f) + Side * (7.f * Sign), FVector(6.f, 6.f, 18.f),
-					FRotator(-70.f, Turn - 15.f * Sign, 0.f));
-				// And legs, as every segment has.
-				Prop(ERealMesh::Cylinder, ERealFinish::Hide, 0, Middle + Side * (24.f * Sign), FVector(4.f, 4.f, 26.f), FRotator(0.f, Turn, 35.f * Sign));
-			}
-			Prop(ERealMesh::Cone, ERealFinish::Hide, 0, Ahead(18.f, 26.f), FVector(8.f, 8.f, 24.f), FRotator(0.f, Turn, 30.f));
-			Prop(ERealMesh::Cone, ERealFinish::Hide, 0, Ahead(18.f, 26.f), FVector(8.f, 8.f, 24.f), FRotator(0.f, Turn, -30.f));
-			return true;
-		}
 		case Zzt::CentipedeSegment:
 		{
-			// A body segment on two pairs of legs.
-			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle + FVector(0.f, 0.f, 8.f), FVector(42.f, 42.f, 30.f));
-			const FVector Side = Facing.RotateVector(FVector(0.f, 1.f, 0.f));
+			// A centipede is a chain of squares, so each piece faces along its
+			// chain: a segment toward the piece ahead of it (the head, when it
+			// is beside one), a head away from the segment behind it. Its body
+			// reaches the next square's, so the chain reads as one animal.
+			const bool bHead = Cell.Element == Zzt::CentipedeHead;
+			auto PieceAt = [&](int32 PX, int32 PY)
+			{
+				const uint8 E = Model.CellAt(PX, PY).Element;
+				return E == Zzt::CentipedeHead ? 2 : E == Zzt::CentipedeSegment ? 1 : 0;
+			};
+			auto CentreOf = [&](int32 PX, int32 PY) { return ToUnreal(PX + 0.5f, 0.f, (PY + 0.5f) * TileDepth); };
+			FVector Front = FVector::ZeroVector;
+			float Reach = (ToUnreal(1.f, 0.f, 0.f) - ToUnreal(0.f, 0.f, 0.f)).Size();
+			int32 Best = 0;
+			for (const FIntPoint Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+			{
+				const int32 Piece = PieceAt(X + Step.X, Y + Step.Y);
+				if (Piece == 0)
+				{
+					continue;
+				}
+				const FVector ToIt = CentreOf(X + Step.X, Y + Step.Y) - Middle;
+				if (bHead)
+				{
+					// Away from whatever follows.
+					if (Front.IsZero())
+					{
+						Front = -ToIt;
+						Reach = ToIt.Size();
+					}
+				}
+				else if (Piece > Best)
+				{
+					Best = Piece;
+					Front = ToIt;
+					Reach = ToIt.Size();
+				}
+			}
+			const float Yaw = Front.IsNearlyZero() ? Turn : Front.Rotation().Yaw;
+			const FRotator Along(0.f, Yaw, 0.f);
+			const FVector Fwd = Along.RotateVector(FVector(1.f, 0.f, 0.f));
+			const FVector Side = Along.RotateVector(FVector(0.f, 1.f, 0.f));
+			constexpr float Lift = 14.f;
+			// A leg is two sticks, body to knee and knee to foot.
+			auto Stick = [&](const FVector& A, const FVector& B, float Thick)
+			{
+				const FVector Span = B - A;
+				const FVector Mid = (A + B) * 0.5f;
+				Prop(ERealMesh::Cylinder, ERealFinish::Iron, 0, FVector(Mid.X, Mid.Y, FMath::Min(A.Z, B.Z)), FVector(Thick, Thick, Span.Size()),
+					FRotationMatrix::MakeFromZ(Span).Rotator());
+			};
+			const float Length = bHead ? 50.f : FMath::Max(Reach * 0.9f, 44.f);
+			Prop(ERealMesh::Capsule, ERealFinish::Gloss, C, Middle + FVector(0.f, 0.f, Lift - 4.f),
+				bHead ? FVector(Length, 46.f, 34.f) : FVector(Length, 40.f, 26.f), Along);
+			TArray<float, TInlineAllocator<3>> LegsAt;
+			if (bHead)
+			{
+				LegsAt.Add(-10.f);
+			}
+			else
+			{
+				LegsAt.Append({-Length * 0.3f, 0.f, Length * 0.3f});
+			}
 			for (const float Sign : {-1.f, 1.f})
 			{
-				for (const float Along : {-8.f, 8.f})
+				for (const float Pos : LegsAt)
 				{
-					Prop(ERealMesh::Cylinder, ERealFinish::Hide, 0, Ahead(Along, 0.f) + Side * (22.f * Sign), FVector(4.f, 4.f, 26.f),
-						FRotator(0.f, Turn, 35.f * Sign));
+					const FVector Hip = Middle + Fwd * Pos + Side * (16.f * Sign) + FVector(0.f, 0.f, Lift + 6.f);
+					const FVector Knee = Middle + Fwd * (Pos + 4.f) + Side * (32.f * Sign) + FVector(0.f, 0.f, Lift + 16.f);
+					const FVector Foot = Middle + Fwd * (Pos + 8.f) + Side * (40.f * Sign);
+					Stick(Hip, Knee, 4.f);
+					Stick(Knee, Foot, 3.f);
+				}
+			}
+			if (bHead)
+			{
+				const FVector Nose = Middle + Fwd * 22.f;
+				for (const float Sign : {-1.f, 1.f})
+				{
+					// Eyes, mandibles and feelers.
+					Prop(ERealMesh::Sphere, ERealFinish::Iron, 0, Nose + Side * (10.f * Sign) + FVector(0.f, 0.f, Lift + 14.f), FVector(8.f, 8.f, 8.f));
+					Stick(Nose + Side * (8.f * Sign) + FVector(0.f, 0.f, Lift), Nose + Fwd * 12.f + Side * (3.f * Sign) + FVector(0.f, 0.f, Lift - 6.f), 4.f);
+					Stick(Nose + Side * (6.f * Sign) + FVector(0.f, 0.f, Lift + 24.f), Nose + Fwd * 26.f + Side * (22.f * Sign) + FVector(0.f, 0.f, Lift + 46.f), 2.5f);
 				}
 			}
 			return true;
