@@ -8,7 +8,8 @@ Every photoreal surface is an instance of this one material with its own
 textures (the engine's Starter Content: brick, stone, cobbles, wood, metal):
 
 * Base and Normal are the surface's textures, repeated Tiling times per UV
-  unit (the board's meshes give UV0 in metres along each face);
+  unit (the board's meshes give UV0 in metres along each face), and drifting
+  Flow texture widths a second, which keeps water moving;
 * the surface is tinted toward its DOS colour, keeping the texture's light and
   shade: TintAmount 0 is the texture as it is, 1 is the texture's brightness
   in the DOS colour. The colour comes from UV1.xy and UV2.x on the board's
@@ -60,11 +61,17 @@ def const(value):
     return node(unreal.MaterialExpressionConstant, r=value)
 
 
-# UV0 repeated Tiling times.
+# UV0 repeated Tiling times, drifting Flow texture widths a second (water).
 uv0 = node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0)
-tiled = node(unreal.MaterialExpressionMultiply)
-link(uv0, "", tiled, "A")
-link(scalar("Tiling", 1.0), "", tiled, "B")
+repeated = node(unreal.MaterialExpressionMultiply)
+link(uv0, "", repeated, "A")
+link(scalar("Tiling", 1.0), "", repeated, "B")
+drift = node(unreal.MaterialExpressionMultiply)
+link(node(unreal.MaterialExpressionTime), "", drift, "A")
+link(scalar("Flow", 0.0), "", drift, "B")
+tiled = node(unreal.MaterialExpressionAdd)
+link(repeated, "", tiled, "A")
+link(drift, "", tiled, "B")
 
 base = node(unreal.MaterialExpressionTextureSampleParameter2D, parameter_name="Base",
             texture=unreal.load_asset("/Engine/EngineResources/DefaultTexture.DefaultTexture"))

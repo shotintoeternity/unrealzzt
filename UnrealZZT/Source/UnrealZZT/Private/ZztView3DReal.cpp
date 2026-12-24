@@ -207,6 +207,10 @@ void AZztView3D::LoadReal()
 		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(RealBaseMaterial, this);
 		ApplySpec(M, Surfaces[I]);
 		M->SetScalarParameterValue(TEXT("UseVertexTint"), 1.f);
+		if (I == static_cast<int32>(ERealSurface::Water))
+		{
+			M->SetScalarParameterValue(TEXT("Flow"), 0.04f);
+		}
 		// The tint keeps the texture's brightness, a little lifted.
 		M->SetScalarParameterValue(TEXT("TintBoost"), 1.4f);
 		SurfaceMaterials.Add(M);
@@ -388,7 +392,9 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		RealFloor(ERealSurface::Water, X, Y, FVector(0.02f, 0.08f, 0.22f), RealWaterDepth);
 		return true;
 	case EZztCellKind::Fog:
-		return false;
+		// A square the dark hides: shadowy slate, for a torch to find.
+		RealFloor(ERealSurface::Slate, X, Y, FVector(0.02f, 0.02f, 0.025f));
+		return true;
 	case EZztCellKind::Line:
 	{
 		// A wooden fence along the line's runs, on the cobbles.
