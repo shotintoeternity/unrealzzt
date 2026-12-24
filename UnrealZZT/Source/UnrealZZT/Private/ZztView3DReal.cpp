@@ -1,0 +1,567 @@
+// The true photoreal look of the 3D board: the same squares the glyph looks
+// classify, built from real surfaces and things. Walls are brick or stone by
+// their kind, floors cobbled, water a still pool, forest a bush on grass, a
+// line wall a wooden fence, a door a wooden slab and a passage a glowing
+// block; the items are small objects (a gem a crystal, a key a metal ring, a
+// torch a burning stick); creatures and players stay standing glyph cards.
+// Every surface keeps its DOS colour as a tint, so a blue door reads blue.
+// The art is the engine's Starter Content, copied into /Game/StarterContent.
+#include "ZztView3D.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Particles/ParticleSystem.h"
+#include "Particles/ParticleSystemComponent.h"
+#include "ProceduralMeshComponent.h"
+
+namespace
+{
+	const uint32 RealEga[16] = {
+		0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA,
+		0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF,
+	};
+
+	// An EGA colour as a linear tint. Black, which would tint a surface to
+	// nothing, is the darkest grey instead.
+	FVector Tint(int32 Index)
+	{
+		const uint32 Hex = RealEga[(Index & 0x0F) == 0 ? 8 : Index & 0x0F];
+		const FLinearColor C = FLinearColor::FromSRGBColor(FColor((Hex >> 16) & 0xFF, (Hex >> 8) & 0xFF, Hex & 0xFF));
+		return FVector(C.R, C.G, C.B);
+	}
+
+	const TCHAR* Starter = TEXT("/Game/StarterContent");
+
+	struct FSurfaceSpec
+	{
+		const TCHAR* Base; // a texture under Textures, or null for plain
+		const TCHAR* Normal;
+		float Tiling; // texture repeats per metre
+		float TintAmount;
+		float Roughness;
+		float Metallic;
+		float Specular;
+		float Emissive;
+	};
+
+	// In ERealSurface order.
+	const FSurfaceSpec Surfaces[] = {
+		{TEXT("T_Brick_Clay_New_D"), TEXT("T_Brick_Clay_New_N"), 0.3f, 0.6f, 0.8f, 0.f, 0.4f, 0.f}, // Brick: solid walls
+		{TEXT("T_Brick_Clay_Old_D"), TEXT("T_Brick_Clay_Old_N"), 0.3f, 0.6f, 0.85f, 0.f, 0.4f, 0.f}, // OldBrick: normal walls
+		{TEXT("T_Brick_Hewn_Stone_D"), TEXT("T_Brick_Hewn_Stone_N"), 0.3f, 0.5f, 0.9f, 0.f, 0.35f, 0.f}, // Stone: breakable
+		{TEXT("T_Rock_Slate_D"), TEXT("T_Rock_Slate_N"), 0.3f, 0.45f, 0.7f, 0.f, 0.4f, 0.f}, // Slate: other walls, sliders
+		{TEXT("T_CobbleStone_Pebble_D"), TEXT("T_CobbleStone_Pebble_N"), 0.3f, 0.f, 0.85f, 0.f, 0.4f, 0.f}, // Cobbles: the open floor
+		{TEXT("T_Concrete_Tiles_D"), TEXT("T_Concrete_Tiles_N"), 0.3f, 0.7f, 0.6f, 0.f, 0.5f, 0.f}, // Tiles: coloured floors
+		{TEXT("T_Ground_Grass_D"), TEXT("T_Ground_Grass_N"), 0.3f, 0.f, 0.9f, 0.f, 0.3f, 0.f}, // Grass: under forest
+		{nullptr, TEXT("T_Water_N"), 0.35f, 1.f, 0.04f, 0.f, 1.f, 0.f}, // Water
+		{TEXT("T_Wood_Pine_D"), TEXT("T_Wood_Pine_N"), 1.f, 0.6f, 0.6f, 0.f, 0.4f, 0.f}, // Wood: doors, fences
+		{TEXT("T_Metal_Steel_D"), TEXT("T_Metal_Steel_N"), 0.5f, 0.4f, 0.35f, 1.f, 0.5f, 0.f}, // Metal: ricochets
+		{nullptr, nullptr, 1.f, 1.f, 0.3f, 0.f, 0.5f, 3.f}, // Glow: passages
+	};
+	static_assert(UE_ARRAY_COUNT(Surfaces) == 11, "one spec per surface");
+
+	// In ERealFinish order, after Own.
+	const FSurfaceSpec Finishes[] = {
+		{nullptr, nullptr, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f}, // Own (unused)
+		{TEXT("T_Metal_Copper_D"), nullptr, 1.f, 0.f, 0.3f, 1.f, 0.5f, 0.f}, // Brass: ammo
+		{TEXT("T_Metal_Gold_D"), TEXT("T_Metal_Gold_N"), 1.f, 0.85f, 0.25f, 1.f, 0.5f, 0.f}, // Gold: keys, in their colour
+		{nullptr, nullptr, 1.f, 1.f, 0.05f, 0.f, 1.f, 0.4f}, // Crystal: gems
+		{nullptr, nullptr, 1.f, 1.f, 0.9f, 0.f, 0.3f, 0.f}, // Paper: scrolls
+		{TEXT("T_Metal_Steel_D"), TEXT("T_Metal_Steel_N"), 1.f, 0.f, 0.5f, 1.f, 0.5f, 0.f}, // Iron: bombs
+		{TEXT("T_Wood_Oak_D"), TEXT("T_Wood_Oak_N"), 1.f, 0.f, 0.6f, 0.f, 0.4f, 0.f}, // Wood: torch handles
+		{nullptr, nullptr, 1.f, 1.f, 0.2f, 0.f, 0.5f, 6.f}, // Orb: energizers
+	};
+
+	const TCHAR* MeshPaths[] = {
+		TEXT("/Props/SM_Bush.SM_Bush"),
+		TEXT("/Props/SM_Rock.SM_Rock"),
+		TEXT("/Shapes/Shape_Cube.Shape_Cube"),
+		TEXT("/Shapes/Shape_Cylinder.Shape_Cylinder"),
+		TEXT("/Shapes/Shape_Sphere.Shape_Sphere"),
+		TEXT("/Shapes/Shape_QuadPyramid.Shape_QuadPyramid"),
+		TEXT("/Shapes/Shape_Torus.Shape_Torus"),
+	};
+
+	UTexture2D* StarterTexture(const TCHAR* Name)
+	{
+		if (!Name)
+		{
+			return nullptr;
+		}
+		const FString Path = FString::Printf(TEXT("%s/Textures/%s.%s"), Starter, Name, Name);
+		return LoadObject<UTexture2D>(nullptr, *Path);
+	}
+
+	void ApplySpec(UMaterialInstanceDynamic* M, const FSurfaceSpec& Spec)
+	{
+		if (UTexture2D* Base = StarterTexture(Spec.Base))
+		{
+			M->SetTextureParameterValue(TEXT("Base"), Base);
+		}
+		if (UTexture2D* Normal = StarterTexture(Spec.Normal))
+		{
+			M->SetTextureParameterValue(TEXT("Normal"), Normal);
+		}
+		M->SetScalarParameterValue(TEXT("Tiling"), Spec.Tiling);
+		M->SetScalarParameterValue(TEXT("TintAmount"), Spec.TintAmount);
+		M->SetScalarParameterValue(TEXT("Roughness"), Spec.Roughness);
+		M->SetScalarParameterValue(TEXT("Metallic"), Spec.Metallic);
+		M->SetScalarParameterValue(TEXT("Specular"), Spec.Specular);
+		M->SetScalarParameterValue(TEXT("Emissive"), Spec.Emissive);
+	}
+
+	// Lights that cast from the board at once.
+	constexpr int32 MaxLights = 24;
+
+	// zztmmo scene.ts: water sits a little below the floor.
+	constexpr float RealWaterDepth = -0.08f;
+}
+
+void AZztView3D::FRealQuads::Reset()
+{
+	Positions.Reset();
+	Triangles.Reset();
+	Normals.Reset();
+	Tangents.Reset();
+	UV0.Reset();
+	UV1.Reset();
+	UV2.Reset();
+	Colors.Reset();
+}
+
+void AZztView3D::FRealQuads::Quad(const FVector (&Points)[4], const FVector& Color)
+{
+	FVector P[4];
+	for (int32 I = 0; I < 4; ++I)
+	{
+		P[I] = AZztView3D::ToUnreal(Points[I]);
+	}
+	// FQuads::Quad's winding, (0, 2, 1), which Unreal draws as the front from
+	// outside the block, with the normal pointing out of it the same way.
+	const FVector Tangent = (P[1] - P[0]).GetSafeNormal();
+	const FVector Bitangent = (P[3] - P[0]).GetSafeNormal();
+	const FVector Normal = FVector::CrossProduct(Tangent, Bitangent).GetSafeNormal();
+	const int32 Base = Positions.Num();
+	for (int32 I = 0; I < 4; ++I)
+	{
+		Positions.Add(P[I]);
+		// Metres along the face's own axes, measured from the world origin,
+		// so two faces in one plane carry one continuous texture.
+		UV0.Add(FVector2D(FVector::DotProduct(P[I], Tangent), FVector::DotProduct(P[I], Bitangent)) / 100.0);
+		UV1.Add(FVector2D(Color.X, Color.Y));
+		UV2.Add(FVector2D(Color.Z, 0.f));
+		Colors.Add(FLinearColor::White);
+		Normals.Add(Normal);
+		Tangents.Add(FProcMeshTangent(Tangent, false));
+	}
+	Triangles.Append({Base, Base + 2, Base + 1, Base, Base + 3, Base + 2});
+}
+
+void AZztView3D::LoadReal()
+{
+	if (bRealLoaded)
+	{
+		return;
+	}
+	bRealLoaded = true;
+	if (!RealBaseMaterial)
+	{
+		RealBaseMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/ZZT/M_ZztReal.M_ZztReal"));
+	}
+	if (!RealBaseMaterial)
+	{
+		UE_LOG(LogTemp, Error, TEXT("ZZT: /Game/ZZT/M_ZztReal is missing; run tools/make_real_material.py"));
+		return;
+	}
+	SurfaceMaterials.Reset();
+	for (int32 I = 0; I < static_cast<int32>(ERealSurface::Count); ++I)
+	{
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(RealBaseMaterial, this);
+		ApplySpec(M, Surfaces[I]);
+		M->SetScalarParameterValue(TEXT("UseVertexTint"), 1.f);
+		// The tint keeps the texture's brightness, a little lifted.
+		M->SetScalarParameterValue(TEXT("TintBoost"), 1.4f);
+		SurfaceMaterials.Add(M);
+	}
+	RealMeshes.Reset();
+	for (const TCHAR* Path : MeshPaths)
+	{
+		RealMeshes.Add(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s%s"), Starter, Path)));
+	}
+	FireSystem = LoadObject<UParticleSystem>(nullptr, *FString::Printf(TEXT("%s/Particles/P_Fire.P_Fire"), Starter));
+	if (!RealMeshes[static_cast<int32>(ERealMesh::Cube)])
+	{
+		UE_LOG(LogTemp, Error, TEXT("ZZT: Starter Content is missing from /Game/StarterContent"));
+	}
+}
+
+bool AZztView3D::SetReal(bool bOn)
+{
+	if (bOn)
+	{
+		LoadReal();
+	}
+	const bool bNext = bOn && RealBaseMaterial != nullptr && RealMeshes.Num() > 0 && RealMeshes[static_cast<int32>(ERealMesh::Cube)] != nullptr;
+	if (bNext != bReal)
+	{
+		bReal = bNext;
+		if (!bReal)
+		{
+			ClearReal();
+		}
+		bDirty = true;
+	}
+	return bReal == bOn;
+}
+
+UMaterialInstanceDynamic* AZztView3D::PropMaterial(ERealFinish Finish, uint8 Color)
+{
+	if (Finish == ERealFinish::Own || !RealBaseMaterial)
+	{
+		return nullptr;
+	}
+	const int32 Key = static_cast<int32>(Finish) * 16 + (Color & 0x0F);
+	if (TObjectPtr<UMaterialInstanceDynamic>* Found = PropMaterials.Find(Key))
+	{
+		return Found->Get();
+	}
+	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(RealBaseMaterial, this);
+	ApplySpec(M, Finishes[static_cast<int32>(Finish)]);
+	M->SetScalarParameterValue(TEXT("UseVertexTint"), 0.f);
+	M->SetScalarParameterValue(TEXT("TintBoost"), 1.4f);
+	const FVector T = Finish == ERealFinish::Paper ? FVector(0.8f, 0.78f, 0.7f) : Tint(Color);
+	M->SetVectorParameterValue(TEXT("TintColor"), FLinearColor(T.X, T.Y, T.Z));
+	PropMaterials.Add(Key, M);
+	return M;
+}
+
+void AZztView3D::RealFloor(ERealSurface Surface, int32 X, int32 Y, const FVector& Color, float At)
+{
+	const float X0 = X;
+	const float X1 = X + 1.f;
+	const float Z0 = Y * TileDepth;
+	const float Z1 = (Y + 1) * TileDepth;
+	RealQuads[static_cast<int32>(Surface)].Quad({FVector(X0, At, Z0), FVector(X1, At, Z0), FVector(X1, At, Z1), FVector(X0, At, Z1)}, Color);
+}
+
+void AZztView3D::RealBox(ERealSurface Surface, int32 X, int32 Y, float Height, const FVector& Color, const bool (&Open)[4])
+{
+	FRealQuads& Q = RealQuads[static_cast<int32>(Surface)];
+	const float H = Height * TileDepth;
+	const float X0 = X;
+	const float X1 = X + 1.f;
+	const float Z0 = Y * TileDepth;
+	const float Z1 = (Y + 1) * TileDepth;
+	Q.Quad({FVector(X0, H, Z0), FVector(X1, H, Z0), FVector(X1, H, Z1), FVector(X0, H, Z1)}, Color);
+	if (Open[1]) { Q.Quad({FVector(X0, H, Z1), FVector(X1, H, Z1), FVector(X1, 0.f, Z1), FVector(X0, 0.f, Z1)}, Color); }
+	if (Open[0]) { Q.Quad({FVector(X1, H, Z0), FVector(X0, H, Z0), FVector(X0, 0.f, Z0), FVector(X1, 0.f, Z0)}, Color); }
+	if (Open[3]) { Q.Quad({FVector(X1, H, Z1), FVector(X1, H, Z0), FVector(X1, 0.f, Z0), FVector(X1, 0.f, Z1)}, Color); }
+	if (Open[2]) { Q.Quad({FVector(X0, H, Z0), FVector(X0, H, Z1), FVector(X0, 0.f, Z1), FVector(X0, 0.f, Z0)}, Color); }
+}
+
+bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCell& Cell, const bool (&Open)[4])
+{
+	const FVector Fg = Tint(S.Fg);
+	const FVector Bg = Tint(S.Bg);
+	const FVector White(1.f, 1.f, 1.f);
+	// Where a prop on this square stands, in Unreal space.
+	const FVector Middle = ToUnreal(X + 0.5f, 0.f, (Y + 0.5f) * TileDepth);
+	// A little turn per square, so a row of the same thing is not stamped out.
+	const float Turn = FMath::Frac(FMath::Sin(X * 12.9898f + Y * 78.233f) * 43758.5453f) * 360.f;
+	auto Prop = [&](ERealMesh Mesh, ERealFinish Finish, uint8 Color, const FVector& Base, const FVector& Size, const FRotator& Rotation = FRotator::ZeroRotator)
+	{
+		Props.Add({Mesh, Finish, Color, Base, Size, Rotation});
+	};
+	auto Light = [&](const FVector& At, const FVector& Color, float Candelas, float Radius)
+	{
+		LightSpots.Add({At, FLinearColor(Color.X, Color.Y, Color.Z), Candelas, Radius});
+	};
+
+	switch (S.Kind)
+	{
+	case EZztCellKind::Empty:
+		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		return true;
+	case EZztCellKind::Floor:
+		RealFloor(ERealSurface::Tiles, X, Y, Bg);
+		return true;
+	case EZztCellKind::Fake:
+		// A fake wall is walked over: its bricks laid as paving.
+		RealFloor(ERealSurface::OldBrick, X, Y, Fg);
+		return true;
+	case EZztCellKind::Water:
+		RealFloor(ERealSurface::Water, X, Y, FVector(0.02f, 0.08f, 0.22f), RealWaterDepth);
+		return true;
+	case EZztCellKind::Fog:
+		return false;
+	case EZztCellKind::Line:
+	{
+		// A wooden fence along the line's runs, on the cobbles.
+		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		FRealQuads& Q = RealQuads[static_cast<int32>(ERealSurface::Wood)];
+		const float H = S.Height * TileDepth * 0.7f;
+		const float CX = X + 0.5f;
+		const float CZ = (Y + 0.5f) * TileDepth;
+		const float HX = 0.08f;
+		const float HZ = 0.08f * TileDepth;
+		auto Beam = [&](float BX0, float BX1, float BZ0, float BZ1, float Y0, float Y1)
+		{
+			Q.Quad({FVector(BX0, Y1, BZ0), FVector(BX1, Y1, BZ0), FVector(BX1, Y1, BZ1), FVector(BX0, Y1, BZ1)}, Fg);
+			Q.Quad({FVector(BX0, Y1, BZ1), FVector(BX1, Y1, BZ1), FVector(BX1, Y0, BZ1), FVector(BX0, Y0, BZ1)}, Fg);
+			Q.Quad({FVector(BX1, Y1, BZ0), FVector(BX0, Y1, BZ0), FVector(BX0, Y0, BZ0), FVector(BX1, Y0, BZ0)}, Fg);
+			Q.Quad({FVector(BX1, Y1, BZ1), FVector(BX1, Y1, BZ0), FVector(BX1, Y0, BZ0), FVector(BX1, Y0, BZ1)}, Fg);
+			Q.Quad({FVector(BX0, Y1, BZ0), FVector(BX0, Y1, BZ1), FVector(BX0, Y0, BZ1), FVector(BX0, Y0, BZ0)}, Fg);
+		};
+		// A post, and two rails toward each neighbour the line runs to.
+		Beam(CX - HX, CX + HX, CZ - HZ, CZ + HZ, 0.f, H);
+		for (const float RailY : {H * 0.45f, H * 0.85f})
+		{
+			const float R0 = RailY - 0.05f;
+			const float R1 = RailY + 0.05f;
+			if (S.Lines & 1) { Beam(CX - HX * 0.6f, CX + HX * 0.6f, Y * TileDepth, CZ, R0, R1); }
+			if (S.Lines & 2) { Beam(CX - HX * 0.6f, CX + HX * 0.6f, CZ, (Y + 1) * TileDepth, R0, R1); }
+			if (S.Lines & 4) { Beam(X, CX, CZ - HZ * 0.6f, CZ + HZ * 0.6f, R0, R1); }
+			if (S.Lines & 8) { Beam(CX, X + 1.f, CZ - HZ * 0.6f, CZ + HZ * 0.6f, R0, R1); }
+		}
+		return true;
+	}
+	case EZztCellKind::Forest:
+		RealFloor(ERealSurface::Grass, X, Y, White);
+		Prop(ERealMesh::Bush, ERealFinish::Own, 0, Middle, FVector(110.f, 160.f, 95.f), FRotator(0.f, Turn, 0.f));
+		return true;
+	case EZztCellKind::Gate:
+		if (Cell.Element == Zzt::Passage)
+		{
+			// A passage glows in its colour and lights the squares round it.
+			RealBox(ERealSurface::Glow, X, Y, S.Height, Bg, Open);
+			Light(Middle + FVector(0.f, 0.f, 120.f), Bg, 6.f, 450.f);
+		}
+		else
+		{
+			RealBox(ERealSurface::Wood, X, Y, S.Height, Bg, Open);
+		}
+		return true;
+	case EZztCellKind::Low:
+		if (Cell.Element == Zzt::Boulder)
+		{
+			RealFloor(ERealSurface::Cobbles, X, Y, White);
+			Prop(ERealMesh::Rock, ERealFinish::Own, 0, Middle, FVector(85.f, 110.f, 80.f), FRotator(0.f, Turn, 0.f));
+			return true;
+		}
+		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		RealBox(Cell.Element == Zzt::Ricochet ? ERealSurface::Metal : ERealSurface::Slate, X, Y, S.Height, Fg, Open);
+		return true;
+	case EZztCellKind::Wall:
+	{
+		ERealSurface Surface = ERealSurface::Slate;
+		switch (Cell.Element)
+		{
+		case Zzt::Solid: Surface = ERealSurface::Brick; break;
+		case Zzt::Normal: Surface = ERealSurface::OldBrick; break;
+		case Zzt::Breakable: Surface = ERealSurface::Stone; break;
+		default: break;
+		}
+		RealBox(Surface, X, Y, S.Height, Fg, Open);
+		return true;
+	}
+	case EZztCellKind::Sprite:
+	{
+		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		const uint8 C = S.Fg;
+		switch (Cell.Element)
+		{
+		case Zzt::Gem:
+			// A crystal: two pyramids base to base.
+			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 22.f), FVector(28.f, 28.f, 22.f), FRotator(0.f, Turn, 0.f));
+			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 0.f), FVector(28.f, 28.f, 22.f), FRotator(0.f, Turn, 180.f));
+			return true;
+		case Zzt::Key:
+			// A ring standing on its edge, with a shaft below it.
+			Prop(ERealMesh::Torus, ERealFinish::Gold, C, Middle + FVector(0.f, 0.f, 30.f), FVector(30.f, 30.f, 8.f), FRotator(90.f, Turn, 0.f));
+			Prop(ERealMesh::Cylinder, ERealFinish::Gold, C, Middle, FVector(6.f, 6.f, 32.f), FRotator(0.f, Turn, 0.f));
+			return true;
+		case Zzt::Ammo:
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const FVector Offset = FRotator(0.f, Turn + I * 120.f, 0.f).RotateVector(FVector(10.f, 0.f, 0.f));
+				Prop(ERealMesh::Cylinder, ERealFinish::Brass, C, Middle + Offset, FVector(8.f, 8.f, 22.f));
+			}
+			return true;
+		case Zzt::Torch:
+			Prop(ERealMesh::Cylinder, ERealFinish::Wood, C, Middle, FVector(7.f, 7.f, 55.f));
+			Light(Middle + FVector(0.f, 0.f, 75.f), FVector(1.f, 0.62f, 0.3f), 8.f, 550.f);
+			FireCells.Add(Y * Zzt::BoardWidth + X);
+			return true;
+		case Zzt::Scroll:
+			Prop(ERealMesh::Cylinder, ERealFinish::Paper, C, Middle, FVector(14.f, 14.f, 50.f), FRotator(0.f, Turn, 90.f));
+			return true;
+		case Zzt::Bomb:
+			Prop(ERealMesh::Sphere, ERealFinish::Iron, C, Middle, FVector(42.f, 42.f, 42.f));
+			Prop(ERealMesh::Cylinder, ERealFinish::Paper, 0, Middle + FVector(0.f, 0.f, 40.f), FVector(4.f, 4.f, 12.f));
+			return true;
+		case Zzt::Energizer:
+			Prop(ERealMesh::Sphere, ERealFinish::Orb, C, Middle + FVector(0.f, 0.f, 30.f), FVector(36.f, 36.f, 36.f));
+			Light(Middle + FVector(0.f, 0.f, 50.f), Tint(C), 10.f, 500.f);
+			return true;
+		default:
+			// Creatures, players and the rest stand as glyph cards.
+			return false;
+		}
+	}
+	}
+	return false;
+}
+
+void AZztView3D::UploadReal()
+{
+	for (int32 I = 0; I < static_cast<int32>(ERealSurface::Count); ++I)
+	{
+		const FRealQuads& Q = RealQuads[I];
+		const int32 Section = 2 + I;
+		if (Q.Positions.Num() == 0)
+		{
+			Mesh->ClearMeshSection(Section);
+			continue;
+		}
+		Mesh->CreateMeshSection_LinearColor(Section, Q.Positions, Q.Triangles, Q.Normals, Q.UV0, Q.UV1, Q.UV2, TArray<FVector2D>(), Q.Colors,
+			Q.Tangents, false);
+		if (SurfaceMaterials.IsValidIndex(I))
+		{
+			Mesh->SetMaterial(Section, SurfaceMaterials[I]);
+		}
+	}
+
+	// The props, one instanced component per mesh and finish and colour.
+	for (TPair<int32, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : PropComponents)
+	{
+		Pair.Value->ClearInstances();
+	}
+	for (const FRealProp& P : Props)
+	{
+		UStaticMesh* StaticMesh = RealMeshes.IsValidIndex(static_cast<int32>(P.Mesh)) ? RealMeshes[static_cast<int32>(P.Mesh)].Get() : nullptr;
+		if (!StaticMesh)
+		{
+			continue;
+		}
+		const int32 Key = (static_cast<int32>(P.Mesh) * 16 + static_cast<int32>(P.Finish)) * 16 + (P.Color & 0x0F);
+		TObjectPtr<UInstancedStaticMeshComponent>& Component = PropComponents.FindOrAdd(Key);
+		if (!Component)
+		{
+			Component = NewObject<UInstancedStaticMeshComponent>(this);
+			Component->SetStaticMesh(StaticMesh);
+			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			if (UMaterialInstanceDynamic* M = PropMaterial(P.Finish, P.Color))
+			{
+				for (int32 Slot = 0; Slot < StaticMesh->GetStaticMaterials().Num(); ++Slot)
+				{
+					Component->SetMaterial(Slot, M);
+				}
+			}
+			Component->SetupAttachment(Mesh);
+			Component->RegisterComponent();
+		}
+		// Scale the mesh to the size asked for, then stand its lowest point on
+		// the base, whichever way it is turned.
+		const FBox Bounds = StaticMesh->GetBoundingBox();
+		const FVector Extent = Bounds.GetSize();
+		const FVector Scale(P.Size.X / FMath::Max(Extent.X, 1.0), P.Size.Y / FMath::Max(Extent.Y, 1.0), P.Size.Z / FMath::Max(Extent.Z, 1.0));
+		const FTransform Shape(P.Rotation, FVector::ZeroVector, Scale);
+		const FBox Placed = Bounds.TransformBy(Shape);
+		const FVector Offset(-Placed.GetCenter().X, -Placed.GetCenter().Y, -Placed.Min.Z);
+		Component->AddInstance(FTransform(P.Rotation, P.Base + Offset, Scale));
+	}
+
+	// The lights, brightest first when there are more than the pool holds.
+	LightSpots.Sort([](const FRealLight& A, const FRealLight& B) { return A.Candelas > B.Candelas; });
+	for (int32 I = 0; I < MaxLights; ++I)
+	{
+		if (!Lights.IsValidIndex(I))
+		{
+			UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+			L->SetMobility(EComponentMobility::Movable);
+			L->SetIntensityUnits(ELightUnits::Candelas);
+			L->SetCastShadows(true);
+			L->SetupAttachment(Mesh);
+			L->RegisterComponent();
+			Lights.Add(L);
+		}
+		UPointLightComponent* L = Lights[I];
+		if (I < LightSpots.Num())
+		{
+			const FRealLight& Spot = LightSpots[I];
+			L->SetRelativeLocation(Spot.Location);
+			L->SetLightColor(Spot.Color);
+			L->SetIntensity(Spot.Candelas);
+			L->SetAttenuationRadius(Spot.Radius);
+			L->SetVisibility(true);
+		}
+		else
+		{
+			L->SetVisibility(false);
+		}
+	}
+
+	// Fire on every torch, kept from one rebuild to the next.
+	for (auto It = Fires.CreateIterator(); It; ++It)
+	{
+		if (!FireCells.Contains(It.Key()))
+		{
+			if (It.Value())
+			{
+				It.Value()->DestroyComponent();
+			}
+			It.RemoveCurrent();
+		}
+	}
+	if (FireSystem)
+	{
+		for (const int32 Cell : FireCells)
+		{
+			if (Fires.Contains(Cell))
+			{
+				continue;
+			}
+			const int32 X = Cell % Zzt::BoardWidth;
+			const int32 Y = Cell / Zzt::BoardWidth;
+			UParticleSystemComponent* Fire = NewObject<UParticleSystemComponent>(this);
+			Fire->SetTemplate(FireSystem);
+			Fire->SetupAttachment(Mesh);
+			Fire->SetRelativeLocation(ToUnreal(X + 0.5f, 0.f, (Y + 0.5f) * TileDepth) + FVector(0.f, 0.f, 55.f));
+			Fire->SetRelativeScale3D(FVector(0.18f));
+			Fire->RegisterComponent();
+			Fire->ActivateSystem();
+			Fires.Add(Cell, Fire);
+		}
+	}
+}
+
+void AZztView3D::ClearReal()
+{
+	for (int32 I = 0; I < static_cast<int32>(ERealSurface::Count); ++I)
+	{
+		RealQuads[I].Reset();
+		Mesh->ClearMeshSection(2 + I);
+	}
+	Props.Reset();
+	LightSpots.Reset();
+	FireCells.Reset();
+	for (TPair<int32, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : PropComponents)
+	{
+		Pair.Value->ClearInstances();
+	}
+	for (UPointLightComponent* L : Lights)
+	{
+		L->SetVisibility(false);
+	}
+	for (TPair<int32, TObjectPtr<UParticleSystemComponent>>& Pair : Fires)
+	{
+		if (Pair.Value)
+		{
+			Pair.Value->DestroyComponent();
+		}
+	}
+	Fires.Reset();
+}

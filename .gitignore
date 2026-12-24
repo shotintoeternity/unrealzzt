@@ -1,2 +1,5 @@
 dist/
 __pycache__/
+
+# The engine's Starter Content, copied in by infra/runpod/starter-content.sh.
+UnrealZZT/Content/StarterContent/

@@ -89,12 +89,18 @@ void AZztGameMode::StartPlay()
 		ShowTitle(Connection->UrlWorld());
 	}
 
-	bool bStoredPhotoreal = false;
-	GConfig->GetBool(TEXT("ZZTMMO"), TEXT("Photoreal"), bStoredPhotoreal, GGameUserSettingsIni);
-	if (bStoredPhotoreal || FParse::Param(FCommandLine::Get(), TEXT("ZztPhotoreal")))
+	int32 StoredLook = 0;
+	if (!GConfig->GetInt(TEXT("ZZTMMO"), TEXT("Look"), StoredLook, GGameUserSettingsIni))
 	{
-		ApplyPhotoreal(true);
+		bool bStoredPhotoreal = false;
+		GConfig->GetBool(TEXT("ZZTMMO"), TEXT("Photoreal"), bStoredPhotoreal, GGameUserSettingsIni);
+		StoredLook = bStoredPhotoreal ? 1 : 0;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("ZztPhotoreal")))
+	{
+		StoredLook = 2;
+	}
+	ApplyLook(StoredLook);
 
 	// The PC speaker, playing for the whole session.
 	Speaker = MakeShared<FZztSpeaker, ESPMode::ThreadSafe>(48000);
@@ -162,18 +168,44 @@ void AZztGameMode::SetUpPicture()
 
 namespace
 {
+	// Where the sun stands, in degrees: how far below the horizon it points
+	// (pitch) and its compass turn (yaw). Console variables, so the light can
+	// be tuned in a running game.
+	TAutoConsoleVariable<float> CVarSunPitch(TEXT("zzt.SunPitch"), -40.f, TEXT("The photoreal sun's pitch, degrees (negative points down)."));
+	TAutoConsoleVariable<float> CVarSunYaw(TEXT("zzt.SunYaw"), 135.f, TEXT("The photoreal sun's yaw, degrees."));
+
 	// The photoreal light: a late-afternoon sun, the sky's fill, and the
 	// exposure that puts a sunlit white face near white.
 	constexpr float SunLux = 6.f;
 	constexpr float SkyIntensity = 2.f;
+	// True photoreal fills its shade more: its exposure is lower.
+	constexpr float RealSkyIntensity = 5.f;
 	constexpr float PhotorealExposureBias = 1.5f;
+	// True photoreal's textures are far lighter than the EGA colours the
+	// diorama is exposed for.
+	constexpr float RealExposureBias = 0.2f;
 }
 
-void AZztGameMode::TogglePhotoreal()
+void AZztGameMode::CycleLook()
 {
-	ApplyPhotoreal(!bPhotoreal);
-	GConfig->SetBool(TEXT("ZZTMMO"), TEXT("Photoreal"), bPhotoreal, GGameUserSettingsIni);
+	const int32 Current = bReal ? 2 : bPhotoreal ? 1 : 0;
+	ApplyLook((Current + 1) % 3);
+	GConfig->SetInt(TEXT("ZZTMMO"), TEXT("Look"), bReal ? 2 : bPhotoreal ? 1 : 0, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void AZztGameMode::ApplyLook(int32 Look)
+{
+	ApplyPhotoreal(Look >= 1);
+	bReal = bPhotoreal && Look == 2 && View && View->SetReal(true);
+	if (!bReal && View)
+	{
+		View->SetReal(false);
+	}
+	if (Picture)
+	{
+		Picture->Settings.AutoExposureBias = bReal ? RealExposureBias : bPhotoreal ? PhotorealExposureBias : 0.f;
+	}
 }
 
 void AZztGameMode::ApplyPhotoreal(bool bOn)
@@ -192,11 +224,10 @@ void AZztGameMode::ApplyPhotoreal(bool bOn)
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (bOn && !Sun)
 	{
-		// A late-afternoon sun from the south-west, so walls throw their
-		// shadows to the north-east: across the screen in the isometric view
-		// (which looks from the south-east) rather than hidden behind the
-		// walls, and the east faces fall into shade.
-		Sun = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector(3000.f, 2200.f, 3000.f), FRotator(-40.f, -45.f, 0.f), Params);
+		// A late-afternoon sun over the isometric camera's shoulder, so the
+		// faces that view looks at are sunlit and the walls' shadows fall
+		// away from it, across the board.
+		Sun = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector(3000.f, 2200.f, 3000.f), FRotator(CVarSunPitch.GetValueOnGameThread(), CVarSunYaw.GetValueOnGameThread(), 0.f), Params);
 		if (UDirectionalLightComponent* L = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 		{
 			L->SetMobility(EComponentMobility::Movable);
@@ -264,6 +295,14 @@ void AZztGameMode::ApplyPhotoreal(bool bOn)
 
 void AZztGameMode::UpdateDarkness()
 {
+	if (Sun)
+	{
+		const FRotator Wanted(CVarSunPitch.GetValueOnGameThread(), CVarSunYaw.GetValueOnGameThread(), 0.f);
+		if (!Sun->GetActorRotation().Equals(Wanted, 0.01f))
+		{
+			Sun->SetActorRotation(Wanted);
+		}
+	}
 	if (!bPhotoreal || !Sun || !View)
 	{
 		if (Lantern)
@@ -281,7 +320,7 @@ void AZztGameMode::UpdateDarkness()
 	}
 	if (Sky)
 	{
-		Sky->GetLightComponent()->SetIntensity(bDark ? 0.04f : SkyIntensity);
+		Sky->GetLightComponent()->SetIntensity(bDark ? 0.04f : bReal ? RealSkyIntensity : SkyIntensity);
 	}
 	const bool bHaveSquare = Connection && Connection->GetMyX() > 0;
 	if (!bDark || !bHaveSquare)

@@ -19,9 +19,14 @@
 #include "ZztTextRuns.h"
 #include "ZztView3D.generated.h"
 
+class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UParticleSystem;
+class UParticleSystemComponent;
+class UPointLightComponent;
 class UProceduralMeshComponent;
+class UStaticMesh;
 class UTexture2D;
 
 UCLASS()
@@ -56,6 +61,12 @@ public:
 	// Returns whether the look is available (the material exists).
 	bool SetPhotoreal(bool bOn);
 	bool IsPhotoreal() const { return bPhotoreal; }
+	// True photoreal, over the lit look: walls of brick and stone, cobbled
+	// floors, water, bushes, and real things for the items, from the engine's
+	// Starter Content, tinted by their DOS colours. Returns whether the look
+	// is available (its material and the Starter Content are there).
+	bool SetReal(bool bOn);
+	bool IsReal() const { return bReal; }
 	// Text elements lying flat on their squares, as a painted plaque, instead
 	// of a standing card per letter: the isometric view (and only it) looks
 	// down across the cards, where letters overlap and stop reading as words.
@@ -129,6 +140,82 @@ private:
 	void Block(FQuads& Solid, int32 X, int32 Y, const FZztCellShape& S, const FVector& Fg, const FVector& Bg, const bool (&Open)[4]) const;
 	void BuildCards();
 	void CreateAtlas();
+
+	// The true photoreal look (ZztView3DReal.cpp).
+	enum class ERealSurface : uint8 { Brick, OldBrick, Stone, Slate, Cobbles, Tiles, Grass, Water, Wood, Metal, Glow, Count };
+	enum class ERealMesh : uint8 { Bush, Rock, Cube, Cylinder, Sphere, Pyramid, Torus, Count };
+	// A prop's finish; Own keeps the mesh's own material.
+	enum class ERealFinish : uint8 { Own, Brass, Gold, Crystal, Paper, Iron, Wood, Orb, Count };
+	struct FRealQuads
+	{
+		TArray<FVector> Positions;
+		TArray<int32> Triangles;
+		TArray<FVector> Normals;
+		TArray<FProcMeshTangent> Tangents;
+		TArray<FVector2D> UV0;
+		TArray<FVector2D> UV1;
+		TArray<FVector2D> UV2;
+		TArray<FLinearColor> Colors;
+		void Reset();
+		// Corners as FQuads::Quad takes them (zztmmo units); UV0 runs in
+		// metres along the face, so neighbouring faces' textures meet.
+		void Quad(const FVector (&Points)[4], const FVector& Tint);
+	};
+	struct FRealProp
+	{
+		ERealMesh Mesh;
+		ERealFinish Finish;
+		uint8 Color; // EGA index, the finish's tint
+		FVector Base; // Unreal space, where the prop stands
+		FVector Size; // centimetres across, deep and high, before rotation
+		FRotator Rotation;
+	};
+	struct FRealLight
+	{
+		FVector Location;
+		FLinearColor Color;
+		float Candelas;
+		float Radius;
+	};
+	void LoadReal();
+	// The real version of one square; false leaves it to the glyph look.
+	bool RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCell& Cell, const bool (&Open)[4]);
+	void RealFloor(ERealSurface Surface, int32 X, int32 Y, const FVector& Tint, float At = 0.f);
+	void RealBox(ERealSurface Surface, int32 X, int32 Y, float Height, const FVector& Tint, const bool (&Open)[4]);
+	void UploadReal();
+	void ClearReal();
+	UMaterialInstanceDynamic* PropMaterial(ERealFinish Finish, uint8 Color);
+
+	bool bReal = false;
+	bool bRealLoaded = false;
+	FRealQuads RealQuads[static_cast<int32>(ERealSurface::Count)];
+	TArray<FRealProp> Props;
+	TArray<FRealLight> LightSpots;
+	TSet<int32> FireCells;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> RealBaseMaterial;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> SurfaceMaterials;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> RealMeshes;
+
+	UPROPERTY()
+	TMap<int32, TObjectPtr<UMaterialInstanceDynamic>> PropMaterials;
+
+	UPROPERTY()
+	TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> PropComponents;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UPointLightComponent>> Lights;
+
+	UPROPERTY()
+	TMap<int32, TObjectPtr<UParticleSystemComponent>> Fires;
+
+	UPROPERTY()
+	TObjectPtr<UParticleSystem> FireSystem;
 
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> Mesh;

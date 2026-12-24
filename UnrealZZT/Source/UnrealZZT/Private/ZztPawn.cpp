@@ -280,7 +280,7 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 		AZztGameMode* M = GetMode();
 		if (M && !PromptHasKeys())
 		{
-			M->TogglePhotoreal();
+			M->CycleLook();
 		}
 	});
 	// I goes straight to the isometric view, or back to first person.

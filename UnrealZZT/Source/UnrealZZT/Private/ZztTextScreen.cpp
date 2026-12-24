@@ -181,7 +181,7 @@ void FZztTextScreen::UpdateSidebar(const FZztHud& Hud)
 	Write(65, 15, 0x1F, Hud.bSoundEnabled ? TEXT(" Be quiet") : TEXT(" Be noisy"));
 }
 
-void FZztTextScreen::DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing, bool bPhotoreal, bool bIsometric)
+void FZztTextScreen::DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing, int32 Look, bool bIsometric)
 {
 	// This client's own rows, in the two the sidebar leaves free in 3D: the
 	// look (M) and, in the isometric view, its quarter turns.
@@ -190,7 +190,8 @@ void FZztTextScreen::DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing,
 	if (bInWorld)
 	{
 		Write(62, 3, 0x30, TEXT(" M "));
-		Write(65, 3, 0x1F, bPhotoreal ? TEXT(" Flat DOS") : TEXT(" Photoreal"));
+		// M steps through the looks; the row names the next one.
+		Write(65, 3, 0x1F, PadEnd(Look == 0 ? TEXT(" Diorama") : Look == 1 ? TEXT(" Photoreal") : TEXT(" Flat DOS"), 14));
 		if (bIsometric)
 		{
 			Write(61, 4, 0x70, TEXT(" [ ] "));

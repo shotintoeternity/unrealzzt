@@ -68,8 +68,35 @@ default_tex = unreal.load_asset("/Engine/EngineResources/DefaultTexture.DefaultT
 uv0 = node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0)
 
 
+# The glyph cell UV0 is in, as the texel centres nearest its edges: a
+# neighbour is never read from the next glyph over, which would raise a false
+# edge along every tile.
+cells = node(unreal.MaterialExpressionConstant2Vector, r=32.0, g=8.0)
+cell_uv = node(unreal.MaterialExpressionMultiply)
+link(uv0, "", cell_uv, "A")
+link(cells, "", cell_uv, "B")
+cell = node(unreal.MaterialExpressionFloor)
+link(cell_uv, "", cell, "")
+cell_lo = node(unreal.MaterialExpressionDivide)
+link(cell, "", cell_lo, "A")
+link(cells, "", cell_lo, "B")
+half = node(unreal.MaterialExpressionConstant2Vector, r=0.5 * TEXEL_U, g=0.5 * TEXEL_V)
+lo = node(unreal.MaterialExpressionAdd)
+link(cell_lo, "", lo, "A")
+link(half, "", lo, "B")
+cell_next = node(unreal.MaterialExpressionAdd)
+link(cell, "", cell_next, "A")
+link(node(unreal.MaterialExpressionConstant, r=1.0), "", cell_next, "B")
+cell_hi = node(unreal.MaterialExpressionDivide)
+link(cell_next, "", cell_hi, "A")
+link(cells, "", cell_hi, "B")
+hi = node(unreal.MaterialExpressionSubtract)
+link(cell_hi, "", hi, "A")
+link(half, "", hi, "B")
+
+
 def atlas_at(du, dv):
-    """The atlas alpha at UV0 shifted by (du, dv) texels."""
+    """The atlas alpha at UV0 shifted by (du, dv) texels, kept in its glyph."""
     s = node(unreal.MaterialExpressionTextureSampleParameter2D, parameter_name="Atlas", texture=default_tex)
     if du == 0 and dv == 0:
         link(uv0, "", s, "UVs")
@@ -78,7 +105,11 @@ def atlas_at(du, dv):
         add = node(unreal.MaterialExpressionAdd)
         link(uv0, "", add, "A")
         link(off, "", add, "B")
-        link(add, "", s, "UVs")
+        kept = node(unreal.MaterialExpressionClamp)
+        link(add, "", kept, "")
+        link(lo, "", kept, "Min")
+        link(hi, "", kept, "Max")
+        link(kept, "", s, "UVs")
     return s
 
 

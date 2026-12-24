@@ -533,6 +533,16 @@ void AZztView3D::Build()
 
 	FQuads Solid;
 	Solid.bLit = bPhotoreal;
+	if (bReal)
+	{
+		for (FRealQuads& Q : RealQuads)
+		{
+			Q.Reset();
+		}
+		Props.Reset();
+		LightSpots.Reset();
+		FireCells.Reset();
+	}
 	// The floor is plain, without the dot zztmmo's view draws on it.
 	const uint8 Dot = ChBlank;
 	Surroundings(Solid);
@@ -576,6 +586,16 @@ void AZztView3D::Build()
 				// hair above whatever the plaque rests on.
 				FloorQuad(S.Glyph, Fg, Bg, PlaqueHeight[Y * Cols + X] * TileDepth + SignLift);
 				continue;
+			}
+
+			if (bReal)
+			{
+				const bool Open[4] = {BlockAt(X, Y - 1) < S.Height, BlockAt(X, Y + 1) < S.Height, BlockAt(X - 1, Y) < S.Height,
+					BlockAt(X + 1, Y) < S.Height};
+				if (RealCell(X, Y, S, Cell, Open))
+				{
+					continue;
+				}
 			}
 
 			switch (S.Kind)
@@ -687,7 +707,11 @@ void AZztView3D::Build()
 			}
 			case EZztCellKind::Sprite:
 			{
-				FloorQuad(Dot, FloorDotFg, FloorBg);
+				if (!bReal)
+				{
+					// The real look has already laid this square's floor.
+					FloorQuad(Dot, FloorDotFg, FloorBg);
+				}
 				if (X == HiddenX && Y == HiddenY)
 				{
 					break;
@@ -712,6 +736,10 @@ void AZztView3D::Build()
 	}
 
 	Solid.Glow = 0.f;
+	if (bReal)
+	{
+		UploadReal();
+	}
 	Mesh->CreateMeshSection_LinearColor(0, Solid.Positions, Solid.Triangles, Solid.Normals, Solid.UV0, Solid.UV1, Solid.UV2, Solid.UV3,
 		Solid.Colors, Solid.Tangents, false);
 	if (UMaterialInstanceDynamic* Face = FaceMaterial())

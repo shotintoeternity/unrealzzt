@@ -43,7 +43,8 @@ public:
 
 	// main.ts drawView3DRows: the 3 key's row, and in the world the camera
 	// keys and the north needle.
-	void DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing, bool bPhotoreal = false, bool bIsometric = false);
+	// Look: 0 flat DOS, 1 the diorama, 2 true photoreal.
+	void DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing, int32 Look = 0, bool bIsometric = false);
 
 	// textwindow.ts renderTextWindow: frame and lines. LinePos is 1-based.
 	// bRaw draws every line as it is, markup and all (the program editor).

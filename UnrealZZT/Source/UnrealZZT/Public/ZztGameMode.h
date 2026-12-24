@@ -63,8 +63,11 @@ public:
 	// The photoreal DOS look (M): the board lit by a sun and sky, with
 	// shadows, bloom and filmic tone, instead of zztmmo's flat EGA faces.
 	// Remembered between runs.
-	void TogglePhotoreal();
+	// M: the flat DOS look, the diorama (lit glyphs), then true photoreal
+	// (real surfaces and things), and round again.
+	void CycleLook();
 	bool IsPhotoreal() const { return bPhotoreal; }
+	bool IsReal() const { return bReal; }
 
 	// The player's latest sidebar numbers, once a frame has carried them.
 	const FZztHud* GetHud() const { return bHaveHud ? &LastHud : nullptr; }
@@ -234,8 +237,12 @@ private:
 	UPROPERTY()
 	TObjectPtr<class APointLight> Lantern;
 	void UpdateDarkness();
+	// Lit by the sun and sky: the diorama and true photoreal looks.
 	bool bPhotoreal = false;
+	// True photoreal: real surfaces and things instead of glyphs.
+	bool bReal = false;
 	void ApplyPhotoreal(bool bOn);
+	void ApplyLook(int32 Look);
 	bool bOnTitle = false;
 	TSharedPtr<struct FZztWorldSearch> WorldSearch;
 	TSharedPtr<struct FZztColorPicker> ColorPicker;
