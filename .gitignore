@@ -3,3 +3,6 @@ __pycache__/
 
 # The engine's Starter Content, copied in by infra/runpod/starter-content.sh.
 UnrealZZT/Content/StarterContent/
+
+# Imported creature models, made by infra/runpod/creature-models.sh.
+UnrealZZT/Content/Creatures/
