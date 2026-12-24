@@ -56,9 +56,9 @@ public:
 	// Returns whether the look is available (the material exists).
 	bool SetPhotoreal(bool bOn);
 	bool IsPhotoreal() const { return bPhotoreal; }
-	// Sign text lying flat on its squares, as a painted plaque, instead of a
-	// standing card per letter: the isometric view looks down across the
-	// cards, where letters overlap and stop reading as words.
+	// Text elements lying flat on their squares, as a painted plaque, instead
+	// of a standing card per letter: the isometric view (and only it) looks
+	// down across the cards, where letters overlap and stop reading as words.
 	void SetFlatText(bool bOn) { if (bOn != bFlatText) { bFlatText = bOn; bDirty = true; } }
 
 	// A dark room: the board shows squares the player cannot see.

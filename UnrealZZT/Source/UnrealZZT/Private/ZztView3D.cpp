@@ -365,14 +365,7 @@ void AZztView3D::Build()
 	Solid.bLit = bPhotoreal;
 	Surroundings(Solid);
 	Cards.Reset();
-	TSet<int32> SignCells;
-	if (bFlatText)
-	{
-		for (const FZztTextRun& Run : Text.Signs)
-		{
-			SignCells.Append(Run.Cells);
-		}
-	}
+
 	FogCells = 0;
 
 	for (int32 Y = 0; Y < Rows; ++Y)
@@ -504,7 +497,10 @@ void AZztView3D::Build()
 			}
 			case EZztCellKind::Sprite:
 			{
-				if (SignCells.Contains(Y * Cols + X))
+				// Only ZZT's text elements (E_TEXT_BLUE..E_TEXT_WHITE,
+				// GAMEVARS.PAS) lie down: lettering, never a creature or an
+				// item, whatever the world puts in a row.
+				if (bFlatText && Cell.Element >= Zzt::TextBlue && Cell.Element <= Zzt::TextWhite)
 				{
 					// A letter of a sign, painted on the ground on its own
 					// background, a hair above the floor.
