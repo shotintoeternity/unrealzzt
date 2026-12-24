@@ -26,9 +26,11 @@ conv cat/cat_2-80.blend Lion
 conv Bear/Bear.blend Bear
 conv Shark/Shark-NEW.blend Shark
 cp $M/src/Slime_1/Slime.fbx $M/out/Slime.fbx
-cp "$M/src/human/Animated Human by @Quaternius/FBX/Animated Human.fbx" $M/out/Ruffian.fbx
+# The animated ones are posed on their idle animation, not left in a T-pose.
+pose() { $M/blender/blender -b --python $REPO/tools/pose_fbx.py -- "$M/src/$1" "$M/out/$2.fbx"; }
+pose "human/Animated Human by @Quaternius/FBX/Animated Human.fbx" Ruffian
+pose "robot/Animated Robot - Oct 2018/FBX/Robot.fbx" Pusher
 cp $M/src/eyebot/Robot_Eye.fbx $M/out/SpinningGun.fbx
-cp "$M/src/robot/Animated Robot - Oct 2018/FBX/Robot.fbx" $M/out/Pusher.fbx
 $HOME/UE_5.5/Engine/Binaries/Linux/UnrealEditor-Cmd $P/UnrealZZT.uproject -run=pythonscript \
 	-script="$REPO/tools/import_creatures.py $M/out" -unattended -nullrhi -nosplash
 ls $P/Content/Creatures
