@@ -7,7 +7,9 @@ Run inside the editor, headless:
 The same vertex layout as M_View3D (make_view3d_material.py): the glyph at UV0
 in the Zeta EGA atlas, fg in UV1.xy and UV2.x, bg in UV2.y and UV3.xy (linear,
 unshaded: the light does the shading here), the background's opacity in
-vertex color G. What changes is that the board is now a lit object:
+vertex color G. Vertex color A is a per-block random value that varies each
+block's colour and gloss a little, as no two pieces of a real model are the
+same. The board is a lit object:
 
 * base color is the EGA color, scaled by Albedo so white is not a perfect mirror
   of the light, and never below MinAlbedo, so black floors take shadows;
@@ -103,9 +105,18 @@ link(bg, "", color, "A")
 link(fg, "", color, "B")
 link(atlas, "A", color, "Alpha")
 
+# Each block a shade lighter or darker than its neighbours, by vertex color A.
+vc_var = node(unreal.MaterialExpressionVertexColor)
+variation = node(unreal.MaterialExpressionLinearInterpolate)
+link(node(unreal.MaterialExpressionConstant, r=0.9), "", variation, "A")
+link(node(unreal.MaterialExpressionConstant, r=1.1), "", variation, "B")
+link(vc_var, "A", variation, "Alpha")
+albedo_k = node(unreal.MaterialExpressionMultiply)
+link(scalar("Albedo", 0.82), "", albedo_k, "A")
+link(variation, "", albedo_k, "B")
 albedo = node(unreal.MaterialExpressionMultiply)
 link(color, "", albedo, "A")
-link(scalar("Albedo", 0.82), "", albedo, "B")
+link(albedo_k, "", albedo, "B")
 # EGA black would be a perfect absorber that no shadow can darken, so the lit
 # look gives it the albedo of dark slate.
 floor = node(unreal.MaterialExpressionMax)
@@ -117,7 +128,15 @@ rough = node(unreal.MaterialExpressionLinearInterpolate)
 link(scalar("GroundRoughness", 0.5), "", rough, "A")
 link(scalar("InkRoughness", 0.16), "", rough, "B")
 link(atlas, "A", rough, "Alpha")
-mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+# and a little glossier or more worn.
+wear = node(unreal.MaterialExpressionLinearInterpolate)
+link(node(unreal.MaterialExpressionConstant, r=0.85), "", wear, "A")
+link(node(unreal.MaterialExpressionConstant, r=1.2), "", wear, "B")
+link(vc_var, "A", wear, "Alpha")
+rough_var = node(unreal.MaterialExpressionMultiply)
+link(rough, "", rough_var, "A")
+link(wear, "", rough_var, "B")
+mel.connect_material_property(rough_var, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
 # Less specular than the default 0.5: the sky's reflection would otherwise
 # grey the saturated EGA colors, worst on sprites, whose normals lean skyward.

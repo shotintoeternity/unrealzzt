@@ -1,5 +1,7 @@
 #include "ZztGameViewportClient.h"
 
+#include "Engine/Engine.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "UnrealClient.h"
 #include "ZztGameMode.h"
@@ -86,9 +88,10 @@ bool UZztGameViewportClient::MouseCell(FViewport* Port, int32& OutX, int32& OutY
 	{
 		return false;
 	}
-	const FIntPoint Size = Port->GetSizeXY();
-	const int32 MouseX = Port->GetMouseX();
-	const int32 MouseY = Port->GetMouseY();
+	const FIntRect Screen = ScreenRect(Port->GetSizeXY());
+	const int32 MouseX = Port->GetMouseX() - Screen.Min.X;
+	const int32 MouseY = Port->GetMouseY() - Screen.Min.Y;
+	const FIntPoint Size = Screen.Size();
 	if (Size.X <= 0 || Size.Y <= 0 || MouseX < 0 || MouseY < 0 || MouseX >= Size.X || MouseY >= Size.Y)
 	{
 		return false;
@@ -96,6 +99,47 @@ bool UZztGameViewportClient::MouseCell(FViewport* Port, int32& OutX, int32& OutY
 	OutX = MouseX * FZztTextScreen::Cols / Size.X;
 	OutY = MouseY * FZztTextScreen::Rows / Size.Y;
 	return true;
+}
+
+FIntRect UZztGameViewportClient::ScreenRect(FIntPoint ViewportSize)
+{
+	constexpr int32 DosW = 640;
+	constexpr int32 DosH = 350;
+	const int32 W = ViewportSize.X;
+	const int32 H = ViewportSize.Y;
+	const int32 Scale = FMath::Min(W / DosW, H / DosH);
+	FIntPoint Size;
+	if (Scale >= 1)
+	{
+		Size = FIntPoint(DosW * Scale, DosH * Scale);
+	}
+	else if (W * DosH > H * DosW)
+	{
+		// Smaller than the DOS screen: the most of it that fits, in its shape.
+		Size = FIntPoint(H * DosW / DosH, H);
+	}
+	else
+	{
+		Size = FIntPoint(W, W * DosH / DosW);
+	}
+	const FIntPoint Origin((W - Size.X) / 2, (H - Size.Y) / 2);
+	return FIntRect(Origin, Origin + Size);
+}
+
+void UZztGameViewportClient::Draw(FViewport* InViewport, FCanvas* SceneCanvas)
+{
+	const FIntPoint Size = InViewport ? InViewport->GetSizeXY() : FIntPoint::ZeroValue;
+	const TArray<ULocalPlayer*>& Players = GetOuterUEngine()->GetGamePlayers(this);
+	if (Size.X > 0 && Size.Y > 0 && Players.Num() > 0 && Players[0])
+	{
+		// The player's view as fractions of the viewport, which the renderer
+		// truncates back to pixels: a quarter pixel over keeps each edge on
+		// its own pixel.
+		const FIntRect Screen = ScreenRect(Size);
+		Players[0]->Origin = FVector2D((Screen.Min.X + 0.25) / Size.X, (Screen.Min.Y + 0.25) / Size.Y);
+		Players[0]->Size = FVector2D((Screen.Width() + 0.25) / Size.X, (Screen.Height() + 0.25) / Size.Y);
+	}
+	Super::Draw(InViewport, SceneCanvas);
 }
 
 void UZztGameViewportClient::Tick(float DeltaTime)

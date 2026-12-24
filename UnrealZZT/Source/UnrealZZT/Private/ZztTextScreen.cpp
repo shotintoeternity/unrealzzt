@@ -199,7 +199,8 @@ void FZztTextScreen::DrawView3DRows(bool bInWorld, bool bEyeLevel, int32 Facing,
 	}
 	SidebarClearLine(13);
 	Write(62, 13, 0x30, TEXT(" 3 "));
-	Write(65, 13, 0x1F, PadEnd(bInWorld ? TEXT(" Standard view") : TEXT(" 3D view"), 14));
+	// 3 steps through the views; the row names the next one.
+	Write(65, 13, 0x1F, PadEnd(!bInWorld ? TEXT(" 3D view") : bIsometric ? TEXT(" Standard view") : TEXT(" Isometric"), 14));
 	SidebarClearLine(24);
 	if (bInWorld)
 	{

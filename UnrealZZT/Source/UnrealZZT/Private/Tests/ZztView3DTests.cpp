@@ -48,6 +48,13 @@ bool FZztZoomAxis::RunTest(const FString& Parameters)
 	Rig.Cycle();
 	TestEqual(TEXT("V goes to the world"), static_cast<int32>(Rig.Mode), static_cast<int32>(EZztViewMode::World));
 	TestTrue(TEXT("arriving in the world is first person"), Rig.IsFirstPerson());
+	TestFalse(TEXT("and not isometric"), Rig.bIsometric);
+	Rig.Cycle();
+	TestTrue(TEXT("V again is the isometric view"), Rig.bIsometric && Rig.Mode == EZztViewMode::World);
+	Rig.Cycle();
+	TestEqual(TEXT("and again the text screen"), static_cast<int32>(Rig.Mode), static_cast<int32>(EZztViewMode::Classic));
+	TestFalse(TEXT("leaving isometric behind"), Rig.bIsometric);
+	Rig.Cycle();
 
 	// Pull out of first person: lands at FIRST_EXIT or the kept distance.
 	TestTrue(TEXT("a pull out leaves first person"), Rig.Zoom(100.f));

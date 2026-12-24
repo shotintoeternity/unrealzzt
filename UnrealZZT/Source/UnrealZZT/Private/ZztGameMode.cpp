@@ -160,6 +160,15 @@ void AZztGameMode::SetUpPicture()
 	}
 }
 
+namespace
+{
+	// The photoreal light: a late-afternoon sun, the sky's fill, and the
+	// exposure that puts a sunlit white face near white.
+	constexpr float SunLux = 6.f;
+	constexpr float SkyIntensity = 2.f;
+	constexpr float PhotorealExposureBias = 1.5f;
+}
+
 void AZztGameMode::TogglePhotoreal()
 {
 	ApplyPhotoreal(!bPhotoreal);
@@ -186,14 +195,12 @@ void AZztGameMode::ApplyPhotoreal(bool bOn)
 		// A late-afternoon sun from the south-west, so walls throw their
 		// shadows to the north-east: across the screen in the isometric view
 		// (which looks from the south-east) rather than hidden behind the
-		// walls, and the east faces fall into shade. One lux of sun is one
-		// unit of brightness at the fixed exposure, so about three lights a
-		// white face to white.
+		// walls, and the east faces fall into shade.
 		Sun = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector(3000.f, 2200.f, 3000.f), FRotator(-40.f, -45.f, 0.f), Params);
 		if (UDirectionalLightComponent* L = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 		{
 			L->SetMobility(EComponentMobility::Movable);
-			L->SetIntensity(3.6f);
+			L->SetIntensity(SunLux);
 			L->SetLightColor(FLinearColor(1.f, 0.95f, 0.86f));
 			L->SetAtmosphereSunLight(true);
 			L->SetCastShadows(true);
@@ -207,7 +214,7 @@ void AZztGameMode::ApplyPhotoreal(bool bOn)
 			S->SetMobility(EComponentMobility::Movable);
 			S->bRealTimeCapture = true;
 			S->SourceType = ESkyLightSourceType::SLS_CapturedScene;
-			S->SetIntensity(1.2f);
+			S->SetIntensity(SkyIntensity);
 			S->RecaptureSky();
 		}
 		HeightFog = World->SpawnActor<AExponentialHeightFog>(AExponentialHeightFog::StaticClass(), FVector(0.f, 0.f, -200.f), FRotator::ZeroRotator, Params);
@@ -233,6 +240,9 @@ void AZztGameMode::ApplyPhotoreal(bool bOn)
 		// photograph of the board: filmic tone, bloom on the glowing ink,
 		// ambient occlusion in the corners, a little vignette, Lumen light.
 		P.ToneCurveAmount = bOn ? 1.f : 0.f;
+		// The flat look's EGA values are exact at no exposure bias; the lit
+		// look is a photograph, exposed for its sunlit faces.
+		P.AutoExposureBias = bOn ? PhotorealExposureBias : 0.f;
 		P.BloomIntensity = bOn ? 0.45f : 0.f;
 		P.VignetteIntensity = bOn ? 0.3f : 0.f;
 		P.bOverride_AmbientOcclusionIntensity = bOn;
@@ -267,11 +277,11 @@ void AZztGameMode::UpdateDarkness()
 	const bool bDark = !bOnTitle && View->IsDark();
 	if (ULightComponent* L = Sun->GetLightComponent())
 	{
-		L->SetIntensity(bDark ? 0.02f : 3.6f);
+		L->SetIntensity(bDark ? 0.02f : SunLux);
 	}
 	if (Sky)
 	{
-		Sky->GetLightComponent()->SetIntensity(bDark ? 0.04f : 1.2f);
+		Sky->GetLightComponent()->SetIntensity(bDark ? 0.04f : SkyIntensity);
 	}
 	const bool bHaveSquare = Connection && Connection->GetMyX() > 0;
 	if (!bDark || !bHaveSquare)

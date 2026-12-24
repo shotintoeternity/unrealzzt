@@ -22,6 +22,13 @@ public:
 	// While the left button is held in the editor, the cell under the mouse
 	// is drawn on as it moves.
 	virtual void Tick(float DeltaTime) override;
+	// The game is shown as the DOS screen is: 640x350 at a whole multiple,
+	// centred, with black round it, so every glyph pixel is the same number
+	// of screen pixels and the dither characters keep their exact pattern.
+	virtual void Draw(FViewport* InViewport, FCanvas* SceneCanvas) override;
+
+	// Where the screen sits in a viewport of this size.
+	static FIntRect ScreenRect(FIntPoint ViewportSize);
 
 private:
 	// What was open when the last key went down. A key that opened a

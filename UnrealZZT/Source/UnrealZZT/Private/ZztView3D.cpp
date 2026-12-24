@@ -37,7 +37,6 @@ namespace
 	constexpr int32 LineW = 4;
 	constexpr int32 LineE = 8;
 	constexpr float FaceLift = 0.004f;
-	constexpr uint8 FloorDot = 0xFA;
 	constexpr float WaterDepth = -0.08f;
 	constexpr uint8 CharPlayer = 0x02;
 	constexpr uint8 ColorPlayer = 0x1F;
@@ -93,6 +92,23 @@ namespace
 	}
 
 	using P4 = FVector[4];
+
+	// The part of a quad from A to B of the way along its top edge (0 is the
+	// left side, 1 the right), as a quad of its own.
+	struct FQuadPoints
+	{
+		FVector P[4];
+		operator const P4&() const { return P; }
+	};
+	FQuadPoints Lerp4(const P4& Q, float A, float B)
+	{
+		FQuadPoints Out;
+		Out.P[0] = FMath::Lerp(Q[0], Q[1], A);
+		Out.P[1] = FMath::Lerp(Q[0], Q[1], B);
+		Out.P[2] = FMath::Lerp(Q[3], Q[2], B);
+		Out.P[3] = FMath::Lerp(Q[3], Q[2], A);
+		return Out;
+	}
 }
 
 namespace
@@ -148,7 +164,7 @@ void AZztView3D::FQuads::Quad(const FVector (&Points)[4], uint8 Glyph, const FVe
 		UV1.Add(FVector2D(FgLin.X, FgLin.Y));
 		UV2.Add(FVector2D(FgLin.Z, BgLin.X));
 		UV3.Add(FVector2D(BgLin.Y, BgLin.Z));
-		Colors.Add(FLinearColor(Glow, bOpaque ? 1.f : 0.f, 0.f, 1.f));
+		Colors.Add(FLinearColor(Glow, bOpaque ? 1.f : 0.f, 0.f, bLit ? Variation : 1.f));
 		Normals.Add(Normal);
 		Tangents.Add(FProcMeshTangent(Tangent, false));
 	}
@@ -235,6 +251,11 @@ void AZztView3D::BeginPlay()
 		{
 			LitMaterial->SetTextureParameterValue(TEXT("Atlas"), Atlas);
 		}
+		// The sun, sky and bounced light do the shading, so the ink glows only
+		// a little, and the empty floor is dark stone rather than near black:
+		// light enough for shadows and bounced colour to show on it.
+		LitMaterial->SetScalarParameterValue(TEXT("InkGlow"), 0.06f);
+		LitMaterial->SetScalarParameterValue(TEXT("MinAlbedo"), 0.09f);
 	}
 }
 
@@ -320,6 +341,92 @@ void AZztView3D::Surroundings(FQuads& Solid) const
 	Box(-RimW, BW + RimW, D, D + RimW);
 	Box(-RimW, 0, 0, D);
 	Box(BW, BW + RimW, 0, D);
+}
+
+void AZztView3D::Block(FQuads& Solid, int32 X, int32 Y, const FZztCellShape& S, const FVector& Fg, const FVector& Bg) const
+{
+	// A diorama piece: the block stands in from its tile by a grout gap, and
+	// its top edges are bevelled, so neighbours read as separate pieces and
+	// every edge catches the light.
+	constexpr float Gap = 0.035f;
+	constexpr float Bevel = 0.07f;
+	const float H = S.Height * TileDepth;
+	const float X0 = X + Gap;
+	const float X1 = X + 1.f - Gap;
+	const float Z0 = Y * TileDepth + Gap;
+	const float Z1 = (Y + 1) * TileDepth - Gap;
+	const float IX0 = X0 + Bevel;
+	const float IX1 = X1 - Bevel;
+	const float IZ0 = Z0 + Bevel;
+	const float IZ1 = Z1 - Bevel;
+	const float HB = H - Bevel;
+	Solid.Variation = FMath::Frac(FMath::Sin(X * 12.9898f + Y * 78.233f) * 43758.5453f);
+
+	// The grout the block stands in.
+	const float GX0 = X;
+	const float GX1 = X + 1.f;
+	const float GZ0 = Y * TileDepth;
+	const float GZ1 = (Y + 1) * TileDepth;
+	Solid.Quad({FVector(GX0, 0.f, GZ0), FVector(GX1, 0.f, GZ0), FVector(GX1, 0.f, GZ1), FVector(GX0, 0.f, GZ1)}, ChBlank, Black, RGB(0.05f, 0.05f, 0.055f), true, ShadeTop);
+
+	// Every face shows the glyph once, pixel for pixel as the font draws it.
+	Solid.Quad({FVector(IX0, H, IZ0), FVector(IX1, H, IZ0), FVector(IX1, H, IZ1), FVector(IX0, H, IZ1)}, S.Glyph, Fg, Bg, true, ShadeTop);
+
+	// The bevels, in the pattern's overall colour: its ink's share of the cell.
+	float Ink = 0.5f;
+	switch (S.Glyph)
+	{
+	case 0xB0: Ink = 0.25f; break;
+	case 0xB1: Ink = 0.5f; break;
+	case 0xB2: Ink = 0.75f; break;
+	case ChFill: Ink = 1.f; break;
+	default: Ink = S.bTiles ? 0.5f : 0.f; break;
+	}
+	const RGB Edge = Bg + (Fg - Bg) * Ink;
+	Solid.Quad({FVector(IX0, H, IZ1), FVector(IX1, H, IZ1), FVector(X1, HB, Z1), FVector(X0, HB, Z1)}, ChBlank, Edge, Edge, true, ShadeSouth);
+	Solid.Quad({FVector(IX1, H, IZ0), FVector(IX0, H, IZ0), FVector(X0, HB, Z0), FVector(X1, HB, Z0)}, ChBlank, Edge, Edge, true, ShadeNorth);
+	Solid.Quad({FVector(IX1, H, IZ1), FVector(IX1, H, IZ0), FVector(X1, HB, Z0), FVector(X1, HB, Z1)}, ChBlank, Edge, Edge, true, ShadeEast);
+	Solid.Quad({FVector(IX0, H, IZ0), FVector(IX0, H, IZ1), FVector(X0, HB, Z1), FVector(X0, HB, Z0)}, ChBlank, Edge, Edge, true, ShadeWest);
+
+	// The sides: a pattern runs round them; a symbol block shows its
+	// background with the symbol set on the middle of each side.
+	const float Deep = Z1 - Z0;
+	const float Wide = X1 - X0;
+	auto Side = [&](const P4& Points, float Across)
+	{
+		if (!S.bTiles)
+		{
+			Solid.Quad(Points, ChBlank, Fg, Bg, true, ShadeSouth);
+			return;
+		}
+		// A face about a glyph wide shows it once; a deep face runs on into
+		// part of a second, as the flat look's deep faces do.
+		if (Across < 1.25f)
+		{
+			Solid.Quad(Points, S.Glyph, Fg, Bg, true, ShadeSouth);
+			return;
+		}
+		const float Split = 1.f / Across;
+		Solid.Quad(Lerp4(Points, 0.f, Split), S.Glyph, Fg, Bg, true, ShadeSouth);
+		Solid.Quad(Lerp4(Points, Split, 1.f), S.Glyph, Fg, Bg, true, ShadeSouth, 0.f, Across - 1.f);
+	};
+	Side({FVector(X0, HB, Z1), FVector(X1, HB, Z1), FVector(X1, 0.f, Z1), FVector(X0, 0.f, Z1)}, Wide);
+	Side({FVector(X1, HB, Z0), FVector(X0, HB, Z0), FVector(X0, 0.f, Z0), FVector(X1, 0.f, Z0)}, Wide);
+	Side({FVector(X1, HB, Z1), FVector(X1, HB, Z0), FVector(X1, 0.f, Z0), FVector(X1, 0.f, Z1)}, Deep);
+	Side({FVector(X0, HB, Z0), FVector(X0, HB, Z1), FVector(X0, 0.f, Z1), FVector(X0, 0.f, Z0)}, Deep);
+	if (!S.bTiles)
+	{
+		const float L = FaceLift;
+		const float CX0 = X + 0.5f - 0.5f * Wide * 0.8f;
+		const float CX1 = X + 0.5f + 0.5f * Wide * 0.8f;
+		const float CZ0 = (Y + 0.5f) * TileDepth - 0.5f * Wide * 0.8f;
+		const float CZ1 = (Y + 0.5f) * TileDepth + 0.5f * Wide * 0.8f;
+		Solid.Quad({FVector(CX0, HB, Z1 + L), FVector(CX1, HB, Z1 + L), FVector(CX1, 0.f, Z1 + L), FVector(CX0, 0.f, Z1 + L)}, S.Glyph, Fg, Bg, false, ShadeSouth);
+		Solid.Quad({FVector(CX1, HB, Z0 - L), FVector(CX0, HB, Z0 - L), FVector(CX0, 0.f, Z0 - L), FVector(CX1, 0.f, Z0 - L)}, S.Glyph, Fg, Bg, false, ShadeNorth);
+		Solid.Quad({FVector(X1 + L, HB, CZ1), FVector(X1 + L, HB, CZ0), FVector(X1 + L, 0.f, CZ0), FVector(X1 + L, 0.f, CZ1)}, S.Glyph, Fg, Bg, false, ShadeEast);
+		Solid.Quad({FVector(X0 - L, HB, CZ0), FVector(X0 - L, HB, CZ1), FVector(X0 - L, 0.f, CZ1), FVector(X0 - L, 0.f, CZ0)}, S.Glyph, Fg, Bg, false, ShadeWest);
+	}
+	Solid.Variation = 0.5f;
 }
 
 void AZztView3D::Build()
@@ -429,6 +536,8 @@ void AZztView3D::Build()
 
 	FQuads Solid;
 	Solid.bLit = bPhotoreal;
+	// The floor is plain, without the dot zztmmo's view draws on it.
+	const uint8 Dot = ChBlank;
 	Surroundings(Solid);
 	Cards.Reset();
 
@@ -475,7 +584,7 @@ void AZztView3D::Build()
 			switch (S.Kind)
 			{
 			case EZztCellKind::Empty:
-				FloorQuad(FloorDot, FloorDotFg, FloorBg);
+				FloorQuad(Dot, FloorDotFg, FloorBg);
 				break;
 			case EZztCellKind::Fake:
 				// The wall's own pattern, lying down: you walk over it.
@@ -486,7 +595,7 @@ void AZztView3D::Build()
 				break;
 			case EZztCellKind::Floor:
 				// A coloured floor is lit like ground, not dimmed to background.
-				FloorQuad(FloorDot, Dim(Bg, 1.15f), Dim(Bg, 0.8f));
+				FloorQuad(Dot, Dim(Bg, 1.15f), Dim(Bg, 0.8f));
 				break;
 			case EZztCellKind::Water:
 				// Drawn at full strength: you see across it but cannot walk on it.
@@ -515,7 +624,7 @@ void AZztView3D::Build()
 				if (S.Lines & LineW) { Beam(X0, CX + LineHX, CZ - LineHZ, CZ + LineHZ); }
 				if (S.Lines & LineE) { Beam(CX - LineHX, X1, CZ - LineHZ, CZ + LineHZ); }
 				// The floor under a fence is visible between the bars.
-				FloorQuad(FloorDot, FloorDotFg, FloorBg);
+				FloorQuad(Dot, FloorDotFg, FloorBg);
 				break;
 			}
 			case EZztCellKind::Wall:
@@ -523,6 +632,11 @@ void AZztView3D::Build()
 			case EZztCellKind::Forest:
 			case EZztCellKind::Gate:
 			{
+				if (bPhotoreal)
+				{
+					Block(Solid, X, Y, S, Fg, Bg);
+					break;
+				}
 				const float H = S.Height * TileDepth;
 				// A block is always opaque: a see-through wall is a hole.
 				Solid.Quad({FVector(X0, H, Z0), FVector(X1, H, Z0), FVector(X1, H, Z1), FVector(X0, H, Z1)}, S.Glyph, Fg, Bg, true, ShadeTop);
@@ -568,13 +682,13 @@ void AZztView3D::Build()
 				if (S.Height < 1.f)
 				{
 					// A short block stands on a visible floor.
-					FloorQuad(FloorDot, FloorDotFg, FloorBg);
+					FloorQuad(Dot, FloorDotFg, FloorBg);
 				}
 				break;
 			}
 			case EZztCellKind::Sprite:
 			{
-				FloorQuad(FloorDot, FloorDotFg, FloorBg);
+				FloorQuad(Dot, FloorDotFg, FloorBg);
 				if (X == HiddenX && Y == HiddenY)
 				{
 					break;

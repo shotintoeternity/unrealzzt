@@ -1,5 +1,6 @@
 #include "ZztPawn.h"
 
+#include "ZztGameViewportClient.h"
 #include "ZztCameraComponent.h"
 #include "Components/InputComponent.h"
 #include "Engine/Engine.h"
@@ -147,10 +148,17 @@ void AZztPawn::Tick(float DeltaSeconds)
 	else
 	{
 		// three.js measures the vertical angle; Unreal's camera the horizontal.
-		FVector2D ViewSize(16.f, 9.f);
+		FVector2D ViewSize(640.f, 350.f);
 		if (GEngine && GEngine->GameViewport)
 		{
-			GEngine->GameViewport->GetViewportSize(ViewSize);
+			// The screen's own shape, not the window's (see ScreenRect).
+			FVector2D Window;
+			GEngine->GameViewport->GetViewportSize(Window);
+			const FIntRect Screen = UZztGameViewportClient::ScreenRect(FIntPoint(Window.X, Window.Y));
+			if (Screen.Width() > 0 && Screen.Height() > 0)
+			{
+				ViewSize = FVector2D(Screen.Width(), Screen.Height());
+			}
 		}
 		const float Aspect = ViewSize.Y > 0.f ? ViewSize.X / ViewSize.Y : 16.f / 9.f;
 		const float Half = FMath::DegreesToRadians(Pose.VerticalFov) * 0.5f;
@@ -204,6 +212,24 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	BindMask(PlayerInputComponent, EKeys::RightShift, Zzt::MaskShift);
 	BindMask(PlayerInputComponent, EKeys::SpaceBar, Zzt::MaskShoot);
 
+	// A held arrow repeats in an open scroll, as a browser's key repeat does.
+	// Walking needs no repeat: the held keymask keeps the player moving.
+	auto ScrollRepeat = [this](int32 Delta)
+	{
+		AZztGameMode* M = GetMode();
+		if (M && M->IsScrollOpen() && !PromptHasKeys())
+		{
+			M->ScrollMove(Delta);
+		}
+	};
+	for (const TPair<FKey, int32>& Repeat : { TPair<FKey, int32>(EKeys::Up, -1), TPair<FKey, int32>(EKeys::Down, 1) })
+	{
+		FInputKeyBinding Binding(FInputChord(Repeat.Key), IE_Repeat);
+		const int32 Delta = Repeat.Value;
+		Binding.KeyDelegate.GetDelegateForManualSet().BindLambda([ScrollRepeat, Delta]() { ScrollRepeat(Delta); });
+		PlayerInputComponent->KeyBindings.Add(Binding);
+	}
+
 	// input3d.ts: A and D turn, W and S look, or walk at eye level.
 	BindPressed(PlayerInputComponent, EKeys::W, [this]() { PressLookKey(0.f, 1.f, Zzt::MaskUp); }, true);
 	BindPressed(PlayerInputComponent, EKeys::S, [this]() { PressLookKey(0.f, -1.f, Zzt::MaskDown); }, true);
@@ -212,7 +238,7 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	BindReleased(PlayerInputComponent, EKeys::W, [this]() { ReleaseLookKey(Zzt::MaskUp); });
 	BindReleased(PlayerInputComponent, EKeys::S, [this]() { ReleaseLookKey(Zzt::MaskDown); });
 
-	// V or 3: the world or the text screen, as zztmmo's browser client does.
+	// V or 3: the text screen, the world, then the isometric view.
 	auto Cycle = [this]()
 	{
 		float X = 0.f;
@@ -220,6 +246,7 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 		BodyPosition(X, Z);
 		Rig.SetGhost(false, X, Z);
 		Rig.Cycle();
+		PushKeymask();
 	};
 	BindPressed(PlayerInputComponent, EKeys::V, Cycle);
 	BindPressed(PlayerInputComponent, EKeys::Three, Cycle);
@@ -256,7 +283,16 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 			M->TogglePhotoreal();
 		}
 	});
-	BindPressed(PlayerInputComponent, EKeys::I, [this]() { Rig.ToggleIsometric(); PushKeymask(); });
+	// I goes straight to the isometric view, or back to first person.
+	BindPressed(PlayerInputComponent, EKeys::I, [this]()
+	{
+		if (Rig.Mode != EZztViewMode::World)
+		{
+			Rig.Cycle();
+		}
+		Rig.ToggleIsometric();
+		PushKeymask();
+	});
 	// The isometric view turns in quarter turns.
 	auto TurnIso = [this](int32 Steps)
 	{

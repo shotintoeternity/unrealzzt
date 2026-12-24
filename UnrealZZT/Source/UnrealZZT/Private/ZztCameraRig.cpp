@@ -58,12 +58,24 @@ void FZztCameraRig::SetMode(EZztViewMode NewMode)
 
 EZztViewMode FZztCameraRig::Cycle()
 {
-	const EZztViewMode Next = Mode == EZztViewMode::World ? EZztViewMode::Classic : EZztViewMode::World;
-	if (Next == EZztViewMode::World)
+	// The text screen, then the world in first person, then the isometric
+	// view, then back to the text screen.
+	if (Mode == EZztViewMode::Classic)
 	{
+		bIsometric = false;
 		bFirstPerson = true;
+		SetMode(EZztViewMode::World);
 	}
-	SetMode(Next);
+	else if (!bIsometric)
+	{
+		bIsometric = true;
+		bSnapNext = true;
+	}
+	else
+	{
+		bIsometric = false;
+		SetMode(EZztViewMode::Classic);
+	}
 	return Mode;
 }
 
