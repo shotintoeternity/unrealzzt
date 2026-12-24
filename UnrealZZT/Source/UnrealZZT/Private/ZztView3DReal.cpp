@@ -313,6 +313,17 @@ void AZztView3D::RealBox(ERealSurface Surface, int32 X, int32 Y, float Height, c
 	if (Open[2]) { Q.Quad({FVector(X0, H, Z0), FVector(X0, H, Z1), FVector(X0, 0.f, Z1), FVector(X0, 0.f, Z0)}, Color); }
 }
 
+void AZztView3D::RealSlab(ERealSurface Surface, float X0, float X1, float Z0, float Z1, float Height, const FVector& Color)
+{
+	FRealQuads& Q = RealQuads[static_cast<int32>(Surface)];
+	const float H = Height * TileDepth;
+	Q.Quad({FVector(X0, H, Z0), FVector(X1, H, Z0), FVector(X1, H, Z1), FVector(X0, H, Z1)}, Color);
+	Q.Quad({FVector(X0, H, Z1), FVector(X1, H, Z1), FVector(X1, 0.f, Z1), FVector(X0, 0.f, Z1)}, Color);
+	Q.Quad({FVector(X1, H, Z0), FVector(X0, H, Z0), FVector(X0, 0.f, Z0), FVector(X1, 0.f, Z0)}, Color);
+	Q.Quad({FVector(X1, H, Z1), FVector(X1, H, Z0), FVector(X1, 0.f, Z0), FVector(X1, 0.f, Z1)}, Color);
+	Q.Quad({FVector(X0, H, Z0), FVector(X0, H, Z1), FVector(X0, 0.f, Z1), FVector(X0, 0.f, Z0)}, Color);
+}
+
 bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCell& Cell, const bool (&Open)[4])
 {
 	const FVector Fg = Tint(S.Fg);
@@ -749,10 +760,54 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		{
 			// An object is whatever its glyph draws, so the glyph says what it
 			// becomes: a face is a person, a club or spade a bush or tree, a
-			// heart a crystal heart; anything else stays its glyph, standing.
+			// heart a crystal heart, a sun a lamp. Block glyphs are how worlds
+			// build scenery out of objects; a full block is already a wall, and a
+			// half block is solid over the half of the square it fills.
+			// Anything else stays its glyph, standing.
 			const FVector Side = Facing.RotateVector(FVector(0.f, 1.f, 0.f));
+			const float BX0 = X;
+			const float BX1 = X + 1.f;
+			const float BZ0 = Y * TileDepth;
+			const float BZ1 = (Y + 1) * TileDepth;
+			const float BXM = X + 0.5f;
+			const float BZM = (Y + 0.5f) * TileDepth;
 			switch (Cell.Ch)
 			{
+			case 0xDC:
+			case 0xDF:
+			case 0xDD:
+			case 0xDE:
+			{
+				// The glyph's half in its colour; on a coloured background,
+				// the other half in that one, as the screen shows it.
+				const bool bSouth = Cell.Ch == 0xDC;
+				const bool bNorth = Cell.Ch == 0xDF;
+				const bool bWest = Cell.Ch == 0xDD;
+				auto Half = [&](bool bFirst, const FVector& Color)
+				{
+					if (bSouth || bNorth)
+					{
+						RealSlab(ERealSurface::Slate, BX0, BX1, bFirst ? BZ0 : BZM, bFirst ? BZM : BZ1, ZztClassify::WallHeight, Color);
+					}
+					else
+					{
+						RealSlab(ERealSurface::Slate, bFirst ? BX0 : BXM, bFirst ? BXM : BX1, BZ0, BZ1, ZztClassify::WallHeight, Color);
+					}
+				};
+				const bool bFirstIsGlyph = bNorth || bWest;
+				Half(bFirstIsGlyph, Fg);
+				if (S.Bg != 0)
+				{
+					Half(!bFirstIsGlyph, Bg);
+				}
+				return true;
+			}
+			case 0x0F:
+				// A lamp on an iron post, lit in its colour.
+				Prop(ERealMesh::Cylinder, ERealFinish::Iron, 0, Middle, FVector(8.f, 8.f, 110.f));
+				Prop(ERealMesh::Sphere, ERealFinish::Orb, C, Middle + FVector(0.f, 0.f, 106.f), FVector(26.f, 26.f, 26.f));
+				Light(Middle + FVector(0.f, 0.f, 120.f), Tint(C), 12.f, 600.f);
+				return true;
 			case 0x01:
 			case 0x02:
 				Prop(ERealMesh::Capsule, ERealFinish::Hide, C, Middle, FVector(30.f, 22.f, 62.f), Facing);

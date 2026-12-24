@@ -192,6 +192,9 @@ private:
 	bool RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCell& Cell, const bool (&Open)[4]);
 	void RealFloor(ERealSurface Surface, int32 X, int32 Y, const FVector& Tint, float At = 0.f);
 	void RealBox(ERealSurface Surface, int32 X, int32 Y, float Height, const FVector& Tint, const bool (&Open)[4]);
+	// A closed box over part of a square, from (X0, Z0) to (X1, Z1) in board
+	// units across the floor.
+	void RealSlab(ERealSurface Surface, float X0, float X1, float Z0, float Z1, float Height, const FVector& Tint);
 	void UploadReal();
 	void ClearReal();
 	UMaterialInstanceDynamic* PropMaterial(ERealFinish Finish, uint8 Color);
