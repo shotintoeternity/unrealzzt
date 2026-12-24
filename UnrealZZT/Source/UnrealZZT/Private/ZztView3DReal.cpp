@@ -659,8 +659,41 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			Light(Middle + FVector(0.f, 0.f, 50.f), Tint(C), 3.f, 250.f, false);
 			return true;
 		}
+		case Zzt::Object:
+		{
+			// An object is whatever its glyph draws, so the glyph says what it
+			// becomes: a face is a person, a club or spade a bush or tree, a
+			// heart a crystal heart; anything else stays its glyph, standing.
+			const FVector Side = Facing.RotateVector(FVector(0.f, 1.f, 0.f));
+			switch (Cell.Ch)
+			{
+			case 0x01:
+			case 0x02:
+				Prop(ERealMesh::Capsule, ERealFinish::Hide, C, Middle, FVector(30.f, 22.f, 62.f), Facing);
+				Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle + FVector(0.f, 0.f, 58.f), FVector(28.f, 28.f, 28.f));
+				for (const float Sign : {-1.f, 1.f})
+				{
+					Prop(ERealMesh::Sphere, ERealFinish::Iron, 0, Ahead(12.f, 74.f) + Side * (6.f * Sign), FVector(5.f, 5.f, 5.f));
+				}
+				return true;
+			case 0x05:
+				Prop(ERealMesh::Bush, ERealFinish::Own, 0, Middle, FVector(100.f, 140.f, 90.f), Facing);
+				return true;
+			case 0x06:
+				Prop(ERealMesh::Cylinder, ERealFinish::Wood, C, Middle, FVector(14.f, 14.f, 70.f));
+				Prop(ERealMesh::Cone, ERealFinish::Hide, 2, Middle + FVector(0.f, 0.f, 50.f), FVector(80.f, 80.f, 110.f), Facing);
+				return true;
+			case 0x03:
+				Prop(ERealMesh::Sphere, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 20.f) + Side * 9.f, FVector(26.f, 26.f, 26.f));
+				Prop(ERealMesh::Sphere, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 20.f) - Side * 9.f, FVector(26.f, 26.f, 26.f));
+				Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle, FVector(36.f, 36.f, 30.f), FRotator(0.f, Turn, 180.f));
+				return true;
+			default:
+				return false;
+			}
+		}
 		default:
-			// Objects, players and the rest stand as glyph cards.
+			// Players' cards aside, the rest stand as glyph cards.
 			return false;
 		}
 	}
