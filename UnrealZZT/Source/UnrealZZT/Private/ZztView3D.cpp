@@ -760,7 +760,10 @@ void AZztView3D::BuildCards()
 	}
 	const FRotator CameraRotation = CameraManager->GetCameraRotation();
 	const FVector Right = GetActorTransform().InverseTransformVectorNoScale(FRotationMatrix(CameraRotation).GetUnitAxis(EAxis::Y));
-	const FVector Up = GetActorTransform().InverseTransformVectorNoScale(FRotationMatrix(CameraRotation).GetUnitAxis(EAxis::Z));
+	// The true photoreal look stands its cards upright, as figures do,
+	// rather than leaning them back with the camera into the wall behind.
+	const FVector Up = bReal ? FVector(0.f, 0.f, 1.f)
+		: GetActorTransform().InverseTransformVectorNoScale(FRotationMatrix(CameraRotation).GetUnitAxis(EAxis::Z));
 	CardQuads.Reset();
 	CardQuads.bLit = bPhotoreal;
 	// A card spans the camera's right and up, so its winding faces the

@@ -66,13 +66,15 @@ namespace
 	// In ERealFinish order, after Own.
 	const FSurfaceSpec Finishes[] = {
 		{nullptr, nullptr, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f}, // Own (unused)
-		{TEXT("T_Metal_Copper_D"), nullptr, 1.f, 0.f, 0.3f, 1.f, 0.5f, 0.f}, // Brass: ammo
+		{TEXT("T_Metal_Gold_D"), TEXT("T_Metal_Gold_N"), 1.f, 0.f, 0.3f, 1.f, 0.5f, 0.f}, // Brass: ammo
 		{TEXT("T_Metal_Gold_D"), TEXT("T_Metal_Gold_N"), 1.f, 0.85f, 0.25f, 1.f, 0.5f, 0.f}, // Gold: keys, in their colour
 		{nullptr, nullptr, 1.f, 1.f, 0.05f, 0.f, 1.f, 0.4f}, // Crystal: gems
 		{nullptr, nullptr, 1.f, 1.f, 0.9f, 0.f, 0.3f, 0.f}, // Paper: scrolls
 		{TEXT("T_Metal_Steel_D"), TEXT("T_Metal_Steel_N"), 1.f, 0.f, 0.5f, 1.f, 0.5f, 0.f}, // Iron: bombs
 		{TEXT("T_Wood_Oak_D"), TEXT("T_Wood_Oak_N"), 1.f, 0.f, 0.6f, 0.f, 0.4f, 0.f}, // Wood: torch handles
-		{nullptr, nullptr, 1.f, 1.f, 0.2f, 0.f, 0.5f, 6.f}, // Orb: energizers
+		{nullptr, nullptr, 1.f, 1.f, 0.2f, 0.f, 0.5f, 6.f}, // Orb: energizers, sparks, flames
+		{TEXT("T_ground_Moss_D"), TEXT("T_Ground_Moss_N"), 2.f, 0.9f, 0.85f, 0.f, 0.3f, 0.f}, // Hide: creatures, in their colour
+		{nullptr, nullptr, 1.f, 1.f, 0.08f, 0.f, 0.8f, 0.15f}, // Gloss: slime
 	};
 
 	const TCHAR* MeshPaths[] = {
@@ -83,6 +85,9 @@ namespace
 		TEXT("/Shapes/Shape_Sphere.Shape_Sphere"),
 		TEXT("/Shapes/Shape_QuadPyramid.Shape_QuadPyramid"),
 		TEXT("/Shapes/Shape_Torus.Shape_Torus"),
+		TEXT("/Shapes/Shape_Cone.Shape_Cone"),
+		TEXT("/Shapes/Shape_WideCapsule.Shape_WideCapsule"),
+		TEXT("/Shapes/Shape_Wedge_A.Shape_Wedge_A"),
 	};
 
 	UTexture2D* StarterTexture(const TCHAR* Name)
@@ -275,9 +280,9 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 	{
 		Props.Add({Mesh, Finish, Color, Base, Size, Rotation});
 	};
-	auto Light = [&](const FVector& At, const FVector& Color, float Candelas, float Radius)
+	auto Light = [&](const FVector& At, const FVector& Color, float Candelas, float Radius, bool bShadows = true)
 	{
-		LightSpots.Add({At, FLinearColor(Color.X, Color.Y, Color.Z), Candelas, Radius});
+		LightSpots.Add({At, FLinearColor(Color.X, Color.Y, Color.Z), Candelas, Radius, bShadows});
 	};
 
 	switch (S.Kind)
@@ -369,7 +374,15 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 	}
 	case EZztCellKind::Sprite:
 	{
-		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		// A shark only swims in water, so water is what it is in.
+		if (Cell.Element == Zzt::Shark)
+		{
+			RealFloor(ERealSurface::Water, X, Y, FVector(0.02f, 0.08f, 0.22f), RealWaterDepth);
+		}
+		else
+		{
+			RealFloor(ERealSurface::Cobbles, X, Y, White);
+		}
 		const uint8 C = S.Fg;
 		switch (Cell.Element)
 		{
@@ -392,6 +405,8 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			return true;
 		case Zzt::Torch:
 			Prop(ERealMesh::Cylinder, ERealFinish::Wood, C, Middle, FVector(9.f, 9.f, 60.f));
+			// A glowing coal at the top, so a torch reads from far off.
+			Prop(ERealMesh::Sphere, ERealFinish::Orb, 6, Middle + FVector(0.f, 0.f, 58.f), FVector(12.f, 12.f, 12.f));
 			Light(Middle + FVector(0.f, 0.f, 75.f), FVector(1.f, 0.62f, 0.3f), 8.f, 550.f);
 			FireCells.Add(Y * Zzt::BoardWidth + X);
 			return true;
@@ -407,7 +422,77 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			Light(Middle + FVector(0.f, 0.f, 50.f), Tint(C), 10.f, 500.f);
 			return true;
 		default:
-			// Creatures, players and the rest stand as glyph cards.
+			break;
+		}
+		// The creatures, each a small figure in its DOS colour, facing a turn
+		// of its own. Objects and players keep their glyph, which is who they
+		// are, as standing cards.
+		const FRotator Facing(0.f, Turn, 0.f);
+		auto Ahead = [&](float Forward, float Up)
+		{
+			return Middle + Facing.RotateVector(FVector(Forward, 0.f, 0.f)) + FVector(0.f, 0.f, Up);
+		};
+		switch (Cell.Element)
+		{
+		case Zzt::Lion:
+		case Zzt::Tiger:
+		case Zzt::Bear:
+		{
+			// A four-legged beast: a long body on legs, and a head.
+			const float K = Cell.Element == Zzt::Bear ? 1.25f : 1.f;
+			Prop(ERealMesh::Capsule, ERealFinish::Hide, C, Ahead(0.f, 18.f * K), FVector(70.f, 34.f, 34.f) * K, FRotator(0.f, Turn, 0.f));
+			for (const FVector2D Leg : {FVector2D(22.f, 11.f), FVector2D(22.f, -11.f), FVector2D(-22.f, 11.f), FVector2D(-22.f, -11.f)})
+			{
+				Prop(ERealMesh::Cylinder, ERealFinish::Hide, C, Middle + Facing.RotateVector(FVector(Leg.X, Leg.Y, 0.f) * K), FVector(9.f, 9.f, 22.f) * K);
+			}
+			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Ahead(40.f * K, 34.f * K), FVector(30.f, 30.f, 30.f) * K);
+			if (Cell.Element == Zzt::Lion)
+			{
+				// A mane.
+				Prop(ERealMesh::Torus, ERealFinish::Hide, 6, Ahead(34.f, 34.f), FVector(42.f, 42.f, 14.f), FRotator(90.f, Turn + 90.f, 0.f));
+			}
+			return true;
+		}
+		case Zzt::Ruffian:
+			// A hooded figure.
+			Prop(ERealMesh::Cone, ERealFinish::Hide, C, Middle, FVector(42.f, 42.f, 70.f), Facing);
+			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle + FVector(0.f, 0.f, 62.f), FVector(24.f, 24.f, 24.f));
+			return true;
+		case Zzt::CentipedeHead:
+			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle, FVector(48.f, 48.f, 40.f));
+			Prop(ERealMesh::Cone, ERealFinish::Hide, 0, Ahead(18.f, 26.f), FVector(8.f, 8.f, 24.f), FRotator(0.f, Turn, 30.f));
+			Prop(ERealMesh::Cone, ERealFinish::Hide, 0, Ahead(18.f, 26.f), FVector(8.f, 8.f, 24.f), FRotator(0.f, Turn, -30.f));
+			return true;
+		case Zzt::CentipedeSegment:
+			Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle, FVector(42.f, 42.f, 34.f));
+			return true;
+		case Zzt::Shark:
+			// Only its fin shows above the water.
+			Prop(ERealMesh::Wedge, ERealFinish::Hide, C, Middle + FVector(0.f, 0.f, -8.f), FVector(50.f, 10.f, 40.f), Facing);
+			return true;
+		case Zzt::Slime:
+			Prop(ERealMesh::Sphere, ERealFinish::Gloss, C, Middle, FVector(80.f, 80.f, 34.f));
+			return true;
+		case Zzt::SpinningGun:
+			Prop(ERealMesh::Cylinder, ERealFinish::Iron, C, Middle, FVector(50.f, 50.f, 30.f));
+			Prop(ERealMesh::Sphere, ERealFinish::Iron, C, Middle + FVector(0.f, 0.f, 22.f), FVector(36.f, 36.f, 36.f));
+			Prop(ERealMesh::Cylinder, ERealFinish::Iron, 0, Ahead(26.f, 40.f), FVector(10.f, 10.f, 40.f), FRotator(90.f, Turn, 0.f));
+			return true;
+		case Zzt::Pusher:
+			Prop(ERealMesh::Cube, ERealFinish::Iron, C, Middle, FVector(70.f, 70.f, 60.f));
+			Prop(ERealMesh::Wedge, ERealFinish::Iron, C, Middle + FVector(0.f, 0.f, 60.f), FVector(70.f, 70.f, 25.f));
+			return true;
+		case Zzt::Star:
+		case Zzt::Bullet:
+		{
+			// A spark that lights what it passes.
+			const float Size = Cell.Element == Zzt::Star ? 30.f : 16.f;
+			Prop(ERealMesh::Sphere, ERealFinish::Orb, C, Middle + FVector(0.f, 0.f, 45.f), FVector(Size, Size, Size));
+			Light(Middle + FVector(0.f, 0.f, 50.f), Tint(C), 3.f, 250.f, false);
+			return true;
+		}
+		default:
+			// Objects, players and the rest stand as glyph cards.
 			return false;
 		}
 	}
@@ -421,6 +506,14 @@ void AZztView3D::UploadReal()
 	{
 		const FRealQuads& Q = RealQuads[I];
 		const int32 Section = 2 + I;
+		uint32 Sum = FCrc::MemCrc32(Q.Positions.GetData(), Q.Positions.Num() * Q.Positions.GetTypeSize());
+		Sum = FCrc::MemCrc32(Q.UV1.GetData(), Q.UV1.Num() * Q.UV1.GetTypeSize(), Sum);
+		Sum = FCrc::MemCrc32(Q.UV2.GetData(), Q.UV2.Num() * Q.UV2.GetTypeSize(), Sum) + 1;
+		if (Sum == RealUploaded[I])
+		{
+			continue;
+		}
+		RealUploaded[I] = Sum;
 		if (Q.Positions.Num() == 0)
 		{
 			Mesh->ClearMeshSection(Section);
@@ -454,6 +547,8 @@ void AZztView3D::UploadReal()
 			Made->RegisterComponent();
 			PropComponents.Add(Made);
 		}
+		// Each change below remakes the component's render state, so only
+		// what differs from last time is set.
 		UStaticMeshComponent* Component = PropComponents[Used++];
 		if (Component->GetStaticMesh() != StaticMesh)
 		{
@@ -463,7 +558,11 @@ void AZztView3D::UploadReal()
 		for (int32 Slot = 0; Slot < StaticMesh->GetStaticMaterials().Num(); ++Slot)
 		{
 			// Own keeps the mesh's material: an override of null restores it.
-			Component->SetMaterial(Slot, Finish);
+			UMaterialInterface* Current = Component->OverrideMaterials.IsValidIndex(Slot) ? Component->OverrideMaterials[Slot].Get() : nullptr;
+			if (Current != Finish)
+			{
+				Component->SetMaterial(Slot, Finish);
+			}
 		}
 		// Scale the mesh to the size asked for, then stand its lowest point on
 		// the base, whichever way it is turned.
@@ -473,16 +572,35 @@ void AZztView3D::UploadReal()
 		const FTransform Shape(P.Rotation, FVector::ZeroVector, Scale);
 		const FBox Placed = Bounds.TransformBy(Shape);
 		const FVector Offset(-Placed.GetCenter().X, -Placed.GetCenter().Y, -Placed.Min.Z);
-		Component->SetRelativeTransform(FTransform(P.Rotation, P.Base + Offset, Scale));
-		Component->SetVisibility(true);
+		const FTransform Wanted(P.Rotation, P.Base + Offset, Scale);
+		if (!Component->GetRelativeTransform().Equals(Wanted, 0.01))
+		{
+			Component->SetRelativeTransform(Wanted);
+		}
+		if (!Component->IsVisible())
+		{
+			Component->SetVisibility(true);
+		}
 	}
 	for (int32 I = Used; I < PropComponents.Num(); ++I)
 	{
-		PropComponents[I]->SetVisibility(false);
+		if (PropComponents[I]->IsVisible())
+		{
+			PropComponents[I]->SetVisibility(false);
+		}
 	}
 
 	// The lights, brightest first when there are more than the pool holds.
-	LightSpots.Sort([](const FRealLight& A, const FRealLight& B) { return A.Candelas > B.Candelas; });
+	// A light that stays keeps its slot from one rebuild to the next, as a
+	// light changing slots redraws its shadow.
+	LightSpots.StableSort([](const FRealLight& A, const FRealLight& B)
+	{
+		if (A.Candelas != B.Candelas)
+		{
+			return A.Candelas > B.Candelas;
+		}
+		return A.Location.X != B.Location.X ? A.Location.X < B.Location.X : A.Location.Y < B.Location.Y;
+	});
 	for (int32 I = 0; I < MaxLights; ++I)
 	{
 		if (!Lights.IsValidIndex(I))
@@ -503,6 +621,7 @@ void AZztView3D::UploadReal()
 			L->SetLightColor(Spot.Color);
 			L->SetIntensity(Spot.Candelas);
 			L->SetAttenuationRadius(Spot.Radius);
+			L->SetCastShadows(Spot.bShadows);
 			L->SetVisibility(true);
 		}
 		else
@@ -550,6 +669,7 @@ void AZztView3D::ClearReal()
 	for (int32 I = 0; I < static_cast<int32>(ERealSurface::Count); ++I)
 	{
 		RealQuads[I].Reset();
+		RealUploaded[I] = 0;
 		Mesh->ClearMeshSection(2 + I);
 	}
 	Props.Reset();

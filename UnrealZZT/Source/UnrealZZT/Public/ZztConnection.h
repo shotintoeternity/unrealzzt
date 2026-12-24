@@ -95,6 +95,14 @@ private:
 	void HandleMessage(const FString& Message);
 
 	TSharedPtr<IWebSocket> Socket;
+	// The engine ticks its sockets by walking a list of them, and runs their
+	// callbacks during that walk; a socket made or freed inside a callback
+	// changes the list under it and the new socket is never serviced. So a
+	// connect asked for from a callback runs on the next tick, and a closed
+	// socket is kept until then.
+	int32 DispatchDepth = 0;
+	TArray<TSharedPtr<IWebSocket>> Retired;
+	void RetireLater();
 	FString PendingName;
 	FString PendingWorld;
 	FString PendingToken;

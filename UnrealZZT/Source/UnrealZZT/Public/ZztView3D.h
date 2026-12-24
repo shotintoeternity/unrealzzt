@@ -143,9 +143,9 @@ private:
 
 	// The true photoreal look (ZztView3DReal.cpp).
 	enum class ERealSurface : uint8 { Brick, OldBrick, Stone, Slate, Cobbles, Tiles, Grass, Water, Wood, Metal, Glow, Count };
-	enum class ERealMesh : uint8 { Bush, Rock, Cube, Cylinder, Sphere, Pyramid, Torus, Count };
+	enum class ERealMesh : uint8 { Bush, Rock, Cube, Cylinder, Sphere, Pyramid, Torus, Cone, Capsule, Wedge, Count };
 	// A prop's finish; Own keeps the mesh's own material.
-	enum class ERealFinish : uint8 { Own, Brass, Gold, Crystal, Paper, Iron, Wood, Orb, Count };
+	enum class ERealFinish : uint8 { Own, Brass, Gold, Crystal, Paper, Iron, Wood, Orb, Hide, Gloss, Count };
 	struct FRealQuads
 	{
 		TArray<FVector> Positions;
@@ -176,6 +176,8 @@ private:
 		FLinearColor Color;
 		float Candelas;
 		float Radius;
+		// A spark moves every tick, and a moving shadow is costly.
+		bool bShadows = true;
 	};
 	void LoadReal();
 	// The real version of one square; false leaves it to the glyph look.
@@ -189,6 +191,10 @@ private:
 	bool bReal = false;
 	bool bRealLoaded = false;
 	FRealQuads RealQuads[static_cast<int32>(ERealSurface::Count)];
+	// What each surface section last uploaded, so a rebuild for a creature
+	// that moved leaves the walls and floors (and their ray tracing
+	// geometry) alone.
+	uint32 RealUploaded[static_cast<int32>(ERealSurface::Count)] = {};
 	TArray<FRealProp> Props;
 	TArray<FRealLight> LightSpots;
 	TSet<int32> FireCells;

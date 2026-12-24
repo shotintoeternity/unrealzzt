@@ -5,6 +5,7 @@
 #include "IWebSocket.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Containers/Ticker.h"
 #include "Modules/ModuleManager.h"
 #include "WebSocketsModule.h"
 #include "ZztEditor.h"
@@ -62,6 +63,16 @@ FString UZztConnection::UrlWorld() const
 
 void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 {
+	if (DispatchDepth > 0)
+	{
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, PlayerName, World](float)
+		{
+			Connect(PlayerName, World);
+			return false;
+		}));
+		return;
+	}
+	Close();
 	FString Url = ServerUrl();
 	if (!World.IsEmpty())
 	{
@@ -94,6 +105,7 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 	{
 		if (UZztConnection* Self = WeakThis.Get())
 		{
+			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
 			Self->Socket->Send(ZztProtocol::JoinMessage(Self->PendingName, Self->PlayerColor));
 			Self->OnStatus.Broadcast(TEXT("connected"));
 		}
@@ -102,6 +114,7 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 	{
 		if (UZztConnection* Self = WeakThis.Get())
 		{
+			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
 			Self->OnStatus.Broadcast(FString::Printf(TEXT("connection error: %s"), *Error));
 		}
 	});
@@ -109,6 +122,7 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 	{
 		if (UZztConnection* Self = WeakThis.Get())
 		{
+			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
 			Self->OnStatus.Broadcast(FString::Printf(TEXT("closed %d: %s"), Code, *Reason));
 		}
 	});
@@ -116,6 +130,7 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 	{
 		if (UZztConnection* Self = WeakThis.Get())
 		{
+			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
 			Self->HandleMessage(Message);
 		}
 	});
@@ -126,6 +141,15 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 
 void UZztConnection::ConnectEditor(const FString& World, const FString& Token)
 {
+	if (DispatchDepth > 0)
+	{
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, World, Token](float)
+		{
+			ConnectEditor(World, Token);
+			return false;
+		}));
+		return;
+	}
 	Close();
 	bEditorSocket = true;
 	PendingWorld = World;
@@ -138,6 +162,7 @@ void UZztConnection::ConnectEditor(const FString& World, const FString& Token)
 	{
 		if (UZztConnection* Self = WeakThis.Get())
 		{
+			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
 			Self->Socket->Send(ZztEditor::EnterMessage(Self->PendingWorld, Self->PendingToken));
 			Self->OnStatus.Broadcast(TEXT("editor connected"));
 		}
@@ -146,6 +171,7 @@ void UZztConnection::ConnectEditor(const FString& World, const FString& Token)
 	{
 		if (UZztConnection* Self = WeakThis.Get())
 		{
+			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
 			Self->OnStatus.Broadcast(FString::Printf(TEXT("editor connection error: %s"), *Error));
 			Self->OnEditorClosed.Broadcast();
 		}
@@ -154,6 +180,7 @@ void UZztConnection::ConnectEditor(const FString& World, const FString& Token)
 	{
 		if (UZztConnection* Self = WeakThis.Get())
 		{
+			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
 			Self->OnStatus.Broadcast(FString::Printf(TEXT("editor closed %d: %s"), Code, *Reason));
 			Self->OnEditorClosed.Broadcast();
 		}
@@ -162,6 +189,7 @@ void UZztConnection::ConnectEditor(const FString& World, const FString& Token)
 	{
 		if (UZztConnection* Self = WeakThis.Get())
 		{
+			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
 			Self->OnEditorMessage.Broadcast(Message);
 		}
 	});
@@ -304,16 +332,39 @@ void UZztConnection::Close()
 		Socket->OnConnectionError().Clear();
 		Socket->OnClosed().Clear();
 		Socket->OnMessage().Clear();
-		if (Socket->IsConnected())
-		{
-			Socket->Close();
-		}
+		Retired.Add(Socket);
 		Socket.Reset();
+		RetireLater();
 	}
+}
+
+void UZztConnection::RetireLater()
+{
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+	{
+		for (const TSharedPtr<IWebSocket>& Old : Retired)
+		{
+			if (Old.IsValid() && Old->IsConnected())
+			{
+				Old->Close();
+			}
+		}
+		Retired.Reset();
+		return false;
+	}));
 }
 
 void UZztConnection::BeginDestroy()
 {
+	// Going away: no later tick will close them, so close them now.
 	Close();
+	for (const TSharedPtr<IWebSocket>& Old : Retired)
+	{
+		if (Old.IsValid() && Old->IsConnected())
+		{
+			Old->Close();
+		}
+	}
+	Retired.Reset();
 	Super::BeginDestroy();
 }
