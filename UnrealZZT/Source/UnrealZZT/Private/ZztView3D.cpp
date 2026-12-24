@@ -624,7 +624,7 @@ void AZztView3D::BuildCards()
 	CardQuads.bLit = bPhotoreal;
 	// The faces are drawn from their back (see Quad), so the renderer turns
 	// the normal round: leaning it down here leans the lit normal up.
-	CardQuads.NormalBias = FVector(0.f, 0.f, -1.5f);
+	CardQuads.NormalBias = FVector(0.f, 0.f, -1.f);
 	const FVector2D Corners[4] = {FVector2D(-0.5f, SpriteHeight), FVector2D(0.5f, SpriteHeight), FVector2D(0.5f, 0.f), FVector2D(-0.5f, 0.f)};
 	for (const FCard& Card : Cards)
 	{

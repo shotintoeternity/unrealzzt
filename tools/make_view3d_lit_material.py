@@ -119,6 +119,10 @@ link(scalar("InkRoughness", 0.16), "", rough, "B")
 link(atlas, "A", rough, "Alpha")
 mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
+# Less specular than the default 0.5: the sky's reflection would otherwise
+# grey the saturated EGA colors, worst on sprites, whose normals lean skyward.
+mel.connect_material_property(scalar("Specular", 0.3), "", unreal.MaterialProperty.MP_SPECULAR)
+
 # Emissive: the ink's faint phosphor glow, plus the whole tile shining where
 # the vertex is marked as a light source (vertex color R: energizers,
 # passages, torches): color * (ink * InkGlow + mark * SourceGlow).
