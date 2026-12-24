@@ -169,7 +169,8 @@ void AZztHud::DrawWindows(const AZztGameMode* Mode, bool bBlinkOn)
 		// the title says what Enter will do.
 		FString Title = Scroll->Title;
 		const int32 Line = Scroll->Cursor;
-		if (Scroll->bMoved && Scroll->RawLines.IsValidIndex(Line) && Scroll->RawLines[Line].StartsWith(TEXT("!")))
+		// The world picker keeps its own title (modal.ts renderWorldSearch).
+		if (Scroll->bMoved && !Scroll->bLinksOnly && Scroll->RawLines.IsValidIndex(Line) && Scroll->RawLines[Line].StartsWith(TEXT("!")))
 		{
 			Title.Reset();
 			Title.AppendChar(static_cast<TCHAR>(0xAE));
