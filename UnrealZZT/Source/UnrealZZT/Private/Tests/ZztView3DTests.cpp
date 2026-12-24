@@ -106,7 +106,11 @@ bool FZztIsometricView::RunTest(const FString&)
 	TestEqual(TEXT("default frame"), Pose.OrthoWidth, FZztCameraRig::IsoWidthDefault);
 	TestTrue(TEXT("quarter 0 looks from the south-east"), Pose.Eye.X > Pose.Look.X && Pose.Eye.Z > Pose.Look.Z);
 	TestEqual(TEXT("follows the player"), Pose.Look.X, 30.0, 0.01);
-	TestFalse(TEXT("the wheel never enters first person"), Rig.Zoom(-5000.f));
+	// A wheel event at most halves the frame (zoom.ts), so lean on it.
+	for (int32 I = 0; I < 10; ++I)
+	{
+		TestFalse(TEXT("the wheel never enters first person"), Rig.Zoom(-5000.f));
+	}
 	TestEqual(TEXT("zoom stops at the closest frame"), Rig.IsoWidth, FZztCameraRig::IsoWidthMin);
 	Rig.RotateIsometric(1);
 	for (int32 I = 0; I < 200; ++I)

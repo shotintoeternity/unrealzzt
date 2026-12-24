@@ -25,7 +25,8 @@ bool FZztDreamProgress::RunTest(const FString&)
 	{
 		TestEqual(TEXT("planning"), Lines[0], FString(TEXT("Imagining the world...")));
 		TestEqual(TEXT("placement"), Lines[1], FString(TEXT("Painting board 2 of 5: Cave")));
-		TestEqual(TEXT("attempt"), Lines[2], FString(TEXT("Painting board 2 of 5: Cave (attempt 2 of 3)")));
+		// 44 characters, so the 42-column clamp ends it in periods.
+		TestEqual(TEXT("attempt"), Lines[2], FString(TEXT("Painting board 2 of 5: Cave (attempt 2 ...")));
 		TestEqual(TEXT("naming"), Lines[3], FString(TEXT("Your world is called DREAM042")));
 		TestEqual(TEXT("clamped"), Lines[4].Len(), ZztDream::ProgressLineWidth);
 		TestTrue(TEXT("with periods"), Lines[4].EndsWith(TEXT("...")));
