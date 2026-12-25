@@ -136,6 +136,9 @@ private:
 		FVector Bg;
 		bool bOpaque = false;
 		float Glow = 0.f;
+		// Lettering on a sign: in the true photoreal look it keeps one facing,
+		// so a row of letters reads as one board rather than turning apart.
+		bool bSign = false;
 	};
 
 	void Build();

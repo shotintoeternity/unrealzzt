@@ -734,10 +734,13 @@ void AZztView3D::Build()
 				Card.Fg = Fg;
 				Card.Bg = Bg;
 				// In the true photoreal look a card is a tile of the screen
-				// standing up: its glyph on its own background, lit from within,
-				// so the glyph keeps its DOS colour under the sun and its thin
-				// strokes are not lost against the ground behind.
-				Card.Glow = bReal ? 1.f : Solid.Glow;
+				// standing up: its glyph on its own background, so its thin
+				// strokes are not lost against the ground behind. A figure's
+				// tile is lit from within, so it keeps its DOS colour under the
+				// sun; a sign's lettering is lit as the world is.
+				const bool bLettering = Cell.Element >= Zzt::TextBlue && Cell.Element <= Zzt::TextWhite;
+				Card.Glow = bReal && !bLettering ? FMath::Max(Solid.Glow, 0.6f) : Solid.Glow;
+				Card.bSign = bLettering;
 				Card.bOpaque = bReal || S.bOpaqueBg;
 				const FVector* Tint = Tints.Find(Y * Cols + X);
 				if (Tint && Cell.Ch == CharPlayer && Cell.Color == ColorPlayer)
@@ -791,15 +794,29 @@ void AZztView3D::BuildCards()
 	for (const FCard& Card : Cards)
 	{
 		const FVector Base = ToUnreal(Card.Center);
-		FVector Points[4];
-		for (int32 I = 0; I < 4; ++I)
+		auto Emit = [&](const FVector& Across, const FVector& Rise, uint8 Glyph, const FVector& Shift = FVector::ZeroVector)
 		{
-			const FVector World = Base + Right * (Corners[I].X * UnitCm) + Up * (Corners[I].Y * UnitCm);
-			// Quad maps from zztmmo units, so hand it the unit position back.
-			Points[I] = FVector(World.X / UnitCm, World.Z / UnitCm, World.Y / UnitCm);
+			FVector Points[4];
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const FVector World = Base + Shift + Across * (Corners[I].X * UnitCm) + Rise * (Corners[I].Y * UnitCm);
+				// Quad maps from zztmmo units, so hand it the unit position back.
+				Points[I] = FVector(World.X / UnitCm, World.Z / UnitCm, World.Y / UnitCm);
+			}
+			CardQuads.Glow = Card.Glow;
+			CardQuads.Quad(Points, Glyph, Card.Fg, Card.Bg, Card.bOpaque, ShadeTop);
+		};
+		if (bReal && Card.bSign)
+		{
+			// A signboard across its square: lettered on the side facing
+			// south, as the screen is read, and plain on the back, where the
+			// row's words would run backwards. The two faces stand a board's
+			// thickness apart, so neither shows through the other.
+			Emit(FVector(1.f, 0.f, 0.f), FVector(0.f, 0.f, 1.f), Card.Glyph, FVector(0.f, 3.f, 0.f));
+			Emit(FVector(-1.f, 0.f, 0.f), FVector(0.f, 0.f, 1.f), ChBlank, FVector(0.f, -3.f, 0.f));
+			continue;
 		}
-		CardQuads.Glow = Card.Glow;
-		CardQuads.Quad(Points, Card.Glyph, Card.Fg, Card.Bg, Card.bOpaque, ShadeTop);
+		Emit(Right, Up, Card.Glyph);
 	}
 	if (CardQuads.Positions.Num() == 0)
 	{
