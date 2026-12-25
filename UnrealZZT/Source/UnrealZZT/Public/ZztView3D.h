@@ -156,8 +156,10 @@ private:
 		Bush, Rock, Cube, Cylinder, Sphere, Pyramid, Torus, Cone, Capsule, Wedge, Door,
 		Shrub, ForestA, ForestB, ForestC, BoulderA, BoulderB, BoulderC, Pine, Count
 	};
-	// A prop's finish; Own keeps the mesh's own material.
-	enum class ERealFinish : uint8 { Own, Brass, Gold, Crystal, Paper, Iron, Wood, Orb, Hide, Gloss, Paint, Count };
+	// A prop's finish; Own keeps the mesh's own material, and Tinted keeps it
+	// but turns it toward the prop's colour (a free model, whose material is
+	// an instance of /Game/Free/M_ZztNature).
+	enum class ERealFinish : uint8 { Own, Brass, Gold, Crystal, Paper, Iron, Wood, Orb, Hide, Gloss, Paint, Tinted, Count };
 	struct FRealQuads
 	{
 		TArray<FVector> Positions;
@@ -202,6 +204,9 @@ private:
 	// A closed box over part of a square, from (X0, Z0) to (X1, Z1) in board
 	// units across the floor.
 	void RealSlab(ERealSurface Surface, float X0, float X1, float Z0, float Z1, float Height, const FVector& Tint);
+	// Meadow round the board out to the horizon, in place of the dark
+	// ground the glyph looks stand on.
+	void RealSurroundings();
 	void UploadReal();
 	void ClearReal();
 	UMaterialInstanceDynamic* PropMaterial(ERealFinish Finish, uint8 Color);
@@ -235,6 +240,14 @@ private:
 
 	UPROPERTY()
 	TMap<int32, TObjectPtr<UMaterialInstanceDynamic>> PropMaterials;
+
+	// A mesh material turned toward an EGA colour, by the material and the
+	// colour (index * 16 + colour into TintedSources).
+	UMaterialInterface* TintedMaterial(UMaterialInterface* Source, uint8 Color);
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInterface>> TintedSources;
+	UPROPERTY()
+	TMap<int32, TObjectPtr<UMaterialInstanceDynamic>> TintedMaterials;
 
 	// One component per prop on the board, reused from one rebuild to the
 	// next; those past the board's count are hidden.

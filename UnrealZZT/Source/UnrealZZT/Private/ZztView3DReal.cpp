@@ -99,6 +99,7 @@ namespace
 		{TEXT("T_ground_Moss_D"), TEXT("T_Ground_Moss_N"), 2.f, 0.9f, 0.85f, 0.f, 0.3f, 0.f}, // Hide: creatures, in their colour
 		{nullptr, nullptr, 1.f, 1.f, 0.08f, 0.f, 0.8f, 0.15f}, // Gloss: slime
 		{TEXT("T_Wood_Pine_D"), TEXT("T_Wood_Pine_N"), 1.f, 0.75f, 0.45f, 0.f, 0.5f, 0.f}, // Paint: doors, in their colour
+		{nullptr, nullptr, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f}, // Tinted (unused: the mesh's own, turned)
 	};
 
 	const TCHAR* MeshPaths[] = {
@@ -340,9 +341,33 @@ bool AZztView3D::SetReal(bool bOn)
 	return bReal == bOn;
 }
 
+UMaterialInterface* AZztView3D::TintedMaterial(UMaterialInterface* Source, uint8 Color)
+{
+	if (!Source)
+	{
+		return nullptr;
+	}
+	int32 Index = TintedSources.IndexOfByKey(Source);
+	if (Index == INDEX_NONE)
+	{
+		Index = TintedSources.Add(Source);
+	}
+	const int32 Key = Index * 16 + (Color & 0x0F);
+	if (TObjectPtr<UMaterialInstanceDynamic>* Found = TintedMaterials.Find(Key))
+	{
+		return Found->Get();
+	}
+	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Source, this);
+	const FVector T = Tint(Color);
+	M->SetVectorParameterValue(TEXT("TintColor"), FLinearColor(T.X, T.Y, T.Z));
+	M->SetScalarParameterValue(TEXT("TintAmount"), 0.7f);
+	TintedMaterials.Add(Key, M);
+	return M;
+}
+
 UMaterialInstanceDynamic* AZztView3D::PropMaterial(ERealFinish Finish, uint8 Color)
 {
-	if (Finish == ERealFinish::Own || !RealBaseMaterial)
+	if (Finish == ERealFinish::Own || Finish == ERealFinish::Tinted || !RealBaseMaterial)
 	{
 		return nullptr;
 	}
@@ -394,6 +419,27 @@ void AZztView3D::RealSlab(ERealSurface Surface, float X0, float X1, float Z0, fl
 	Q.Quad({FVector(X1, H, Z0), FVector(X0, H, Z0), FVector(X0, 0.f, Z0), FVector(X1, 0.f, Z0)}, Color);
 	Q.Quad({FVector(X1, H, Z1), FVector(X1, H, Z0), FVector(X1, 0.f, Z0), FVector(X1, 0.f, Z1)}, Color);
 	Q.Quad({FVector(X0, H, Z0), FVector(X0, H, Z1), FVector(X0, 0.f, Z1), FVector(X0, 0.f, Z0)}, Color);
+}
+
+void AZztView3D::RealSurroundings()
+{
+	// Four strips round the board, never under it, a hair below its floor,
+	// reaching far enough that first person sees grass to the horizon and
+	// the height fog takes the rest. The board's dark rim stays as its edge.
+	const float G = 150.f;
+	const float D = Zzt::BoardHeight * TileDepth;
+	const float BW = Zzt::BoardWidth;
+	const float At = -0.01f;
+	const FVector Meadow(0.22f, 0.3f, 0.12f);
+	FRealQuads& Q = RealQuads[static_cast<int32>(ERealSurface::Grass)];
+	auto Strip = [&](float X0, float X1, float Z0, float Z1)
+	{
+		Q.Quad({FVector(X0, At, Z0), FVector(X1, At, Z0), FVector(X1, At, Z1), FVector(X0, At, Z1)}, Meadow);
+	};
+	Strip(-G, BW + G, -G, 0.f);
+	Strip(-G, BW + G, D, D + G);
+	Strip(-G, 0.f, 0.f, D);
+	Strip(BW, BW + G, 0.f, D);
 }
 
 bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCell& Cell, const bool (&Open)[4])
@@ -570,7 +616,7 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		{
 			RealFloor(ERealSurface::Cobbles, X, Y, White);
 			const int32 Pick = static_cast<int32>(Turn * 7.f) % 3;
-			Prop(static_cast<ERealMesh>(static_cast<int32>(ERealMesh::BoulderA) + Pick), ERealFinish::Own, 0, Middle,
+			Prop(static_cast<ERealMesh>(static_cast<int32>(ERealMesh::BoulderA) + Pick), ERealFinish::Tinted, S.Fg, Middle,
 				FVector(85.f, 110.f, 80.f), FRotator(0.f, Turn, 0.f));
 			return true;
 		}
@@ -908,12 +954,12 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 				}
 				return true;
 			case 0x05:
-				Prop(ERealMesh::Shrub, ERealFinish::Own, 0, Middle, FVector(100.f, 140.f, 90.f), Facing);
+				Prop(ERealMesh::Shrub, ERealFinish::Tinted, C, Middle, FVector(100.f, 140.f, 90.f), Facing);
 				return true;
 			case 0x06:
 				if (bRealTrees)
 				{
-					Prop(ERealMesh::Pine, ERealFinish::Own, 0, Middle, FVector(110.f, 110.f, 190.f), Facing);
+					Prop(ERealMesh::Pine, ERealFinish::Tinted, C, Middle, FVector(110.f, 110.f, 190.f), Facing);
 					return true;
 				}
 				Prop(ERealMesh::Cylinder, ERealFinish::Wood, C, Middle, FVector(14.f, 14.f, 70.f));
@@ -993,13 +1039,16 @@ void AZztView3D::UploadReal()
 			Component->SetStaticMesh(StaticMesh);
 		}
 		UMaterialInstanceDynamic* Finish = PropMaterial(P.Finish, P.Color);
-		for (int32 Slot = 0; Slot < StaticMesh->GetStaticMaterials().Num(); ++Slot)
+		const TArray<FStaticMaterial>& MeshMaterials = StaticMesh->GetStaticMaterials();
+		for (int32 Slot = 0; Slot < MeshMaterials.Num(); ++Slot)
 		{
 			// Own keeps the mesh's material: an override of null restores it.
+			UMaterialInterface* Wanted = P.Finish == ERealFinish::Tinted
+				? TintedMaterial(MeshMaterials[Slot].MaterialInterface, P.Color) : Finish;
 			UMaterialInterface* Current = Component->OverrideMaterials.IsValidIndex(Slot) ? Component->OverrideMaterials[Slot].Get() : nullptr;
-			if (Current != Finish)
+			if (Current != Wanted)
 			{
-				Component->SetMaterial(Slot, Finish);
+				Component->SetMaterial(Slot, Wanted);
 			}
 		}
 		// Scale the mesh to the size asked for, then stand its lowest point on

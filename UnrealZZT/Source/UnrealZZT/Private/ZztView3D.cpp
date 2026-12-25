@@ -552,6 +552,7 @@ void AZztView3D::Build()
 		LightSpots.Reset();
 		FireCells.Reset();
 		LitBombs.Reset();
+		RealSurroundings();
 	}
 	// The floor is plain, without the dot zztmmo's view draws on it.
 	const uint8 Dot = ChBlank;
