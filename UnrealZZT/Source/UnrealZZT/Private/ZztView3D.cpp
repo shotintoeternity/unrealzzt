@@ -286,6 +286,7 @@ void AZztView3D::ApplyFrame(const FZztFrame& Frame)
 	{
 		// A bomb on the board left behind did not go off.
 		LastLitBombs.Reset();
+		TransporterYaw.Reset();
 	}
 }
 
@@ -732,8 +733,12 @@ void AZztView3D::Build()
 				Card.Glyph = S.Glyph;
 				Card.Fg = Fg;
 				Card.Bg = Bg;
-				Card.bOpaque = S.bOpaqueBg;
-				Card.Glow = Solid.Glow;
+				// In the true photoreal look a card is a tile of the screen
+				// standing up: its glyph on its own background, lit from within,
+				// so the glyph keeps its DOS colour under the sun and its thin
+				// strokes are not lost against the ground behind.
+				Card.Glow = bReal ? 1.f : Solid.Glow;
+				Card.bOpaque = bReal || S.bOpaqueBg;
 				const FVector* Tint = Tints.Find(Y * Cols + X);
 				if (Tint && Cell.Ch == CharPlayer && Cell.Color == ColorPlayer)
 				{
@@ -771,10 +776,12 @@ void AZztView3D::BuildCards()
 	}
 	const FRotator CameraRotation = CameraManager->GetCameraRotation();
 	const FVector Right = GetActorTransform().InverseTransformVectorNoScale(FRotationMatrix(CameraRotation).GetUnitAxis(EAxis::Y));
-	// The true photoreal look stands its cards upright, as figures do,
-	// rather than leaning them back with the camera into the wall behind.
-	const FVector Up = bReal ? FVector(0.f, 0.f, 1.f)
-		: GetActorTransform().InverseTransformVectorNoScale(FRotationMatrix(CameraRotation).GetUnitAxis(EAxis::Z));
+	// The true photoreal look leans its cards only part of the way back with
+	// the camera: enough that a glyph faces an isometric view, not so far
+	// that its top reaches into the wall behind. A level first-person view
+	// sees them upright either way.
+	const FVector CameraUp = GetActorTransform().InverseTransformVectorNoScale(FRotationMatrix(CameraRotation).GetUnitAxis(EAxis::Z));
+	const FVector Up = bReal ? (FVector(0.f, 0.f, 0.4f) + CameraUp * 0.6f).GetSafeNormal() : CameraUp;
 	CardQuads.Reset();
 	CardQuads.bLit = bPhotoreal;
 	// A card spans the camera's right and up, so its winding faces the

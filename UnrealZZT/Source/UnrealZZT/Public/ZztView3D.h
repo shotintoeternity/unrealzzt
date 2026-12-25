@@ -228,6 +228,9 @@ private:
 	// about to go and is gone has gone off.
 	TMap<int32, uint8> LitBombs;
 	TMap<int32, uint8> LastLitBombs;
+	// Each transporter's last known way, by square: two of the frames it
+	// cycles through are the same either way along its axis.
+	TMap<int32, float> TransporterYaw;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> RealBaseMaterial;
