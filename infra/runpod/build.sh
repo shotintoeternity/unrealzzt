@@ -62,7 +62,8 @@ quick)
 	exit $code
 	;;
 play)
-	game=$(ls /local/package/Linux/UnrealZZT.sh "$HOME"/work/package/Linux/UnrealZZT.sh 2>/dev/null | head -1)
+	game=/local/package/Linux/UnrealZZT.sh
+	[ -f "$game" ] || game=$(ls "$HOME"/work/package/Linux/UnrealZZT.sh 2>/dev/null)
 	[ -n "$game" ] || { echo "no package; run build.sh package"; exit 2; }
 	DISPLAY=:0 LD_LIBRARY_PATH=/usr/local/lib:${LD_LIBRARY_PATH:-} nohup "$game" -vulkan -windowed -ResX=1600 -ResY=1000 -WinX=0 -WinY=40 \
 		> "$HOME/work/play.log" 2>&1 &
