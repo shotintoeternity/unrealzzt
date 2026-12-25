@@ -493,6 +493,54 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 	{
 		Props.Add({Mesh, Finish, Color, Base, Size, Rotation});
 	};
+	// What a thing stands on: its own background where it has one and the
+	// caller allows it, else the coloured floor round it where most of its
+	// neighbours are one colour of floor, as ZZT shows a thing on coloured
+	// ground, or the forest floor in a clearing; else cobbles.
+	auto Ground = [&](bool bOwnBackground)
+	{
+		if (bOwnBackground && S.Bg != 0)
+		{
+			RealFloor(ERealSurface::Tiles, X, Y, Bg);
+			return;
+		}
+		int32 Seen[16] = {};
+		int32 Best = 0;
+		int32 Woods = 0;
+		uint8 WoodsColor = 2;
+		for (const FIntPoint Step : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+		{
+			const int32 NX = X + Step.X;
+			const int32 NY = Y + Step.Y;
+			if (NX < 0 || NY < 0 || NX >= Zzt::BoardWidth || NY >= Zzt::BoardHeight)
+			{
+				continue;
+			}
+			const FZztCell& N = Model.CellAt(NX, NY);
+			const FZztCellShape NS = ZztClassify::Classify(N.Ch, N.Color, N.Element);
+			if (NS.Kind == EZztCellKind::Floor && NS.Bg != 0 && ++Seen[NS.Bg] > Seen[Best])
+			{
+				Best = NS.Bg;
+			}
+			if (NS.Kind == EZztCellKind::Forest)
+			{
+				++Woods;
+				WoodsColor = NS.Bg != 0 ? NS.Bg : NS.Fg;
+			}
+		}
+		if (Woods >= 2 && Woods > Seen[Best])
+		{
+			// A clearing in a forest: the forest's floor, as the forest lays it.
+			RealFloor(ERealSurface::Grass, X, Y, Tint(WoodsColor) * 0.35f);
+			return;
+		}
+		if (Best != 0 && Seen[Best] >= 2)
+		{
+			RealFloor(ERealSurface::Tiles, X, Y, Tint(Best));
+			return;
+		}
+		RealFloor(ERealSurface::Cobbles, X, Y, White);
+	};
 	// This look is exposed for the Starter Content's light textures, well
 	// below the diorama, so its lights burn brighter to read the same.
 	constexpr float RealLightScale = 4.f;
@@ -508,7 +556,7 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 	case Zzt::BlinkRayEW:
 	case Zzt::BlinkRayNS:
 	{
-		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		Ground(true);
 		FRealQuads& Q = RealQuads[static_cast<int32>(ERealSurface::Glow)];
 		const bool bEW = Cell.Element == Zzt::BlinkRayEW;
 		const float CX = X + 0.5f;
@@ -534,7 +582,7 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		// A glowing pad with an arrow on it, pointing the way it sends you.
 		// Its frames tell the way: ( < west, ) > east, ^ ~ north, v _ south;
 		// the bar each axis shares keeps the way last seen there.
-		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		Ground(true);
 		Prop(ERealMesh::Cylinder, ERealFinish::Iron, 8, Middle, FVector(86.f, 86.f, 10.f));
 		Prop(ERealMesh::Cylinder, ERealFinish::Orb, S.Fg, Middle + FVector(0.f, 0.f, 10.f), FVector(70.f, 70.f, 3.f));
 		const int32 Square = Y * Zzt::BoardWidth + X;
@@ -566,13 +614,13 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		return true;
 	}
 	case Zzt::Duplicator:
-		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		Ground(true);
 		Prop(ERealMesh::Torus, ERealFinish::Iron, S.Fg, Middle, FVector(80.f, 80.f, 18.f), FRotator(90.f, Turn, 0.f));
 		Prop(ERealMesh::Sphere, ERealFinish::Orb, S.Fg, Middle + FVector(0.f, 0.f, 30.f), FVector(16.f, 16.f, 16.f));
 		return true;
 	case Zzt::ConveyorCW:
 	case Zzt::ConveyorCCW:
-		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		Ground(true);
 		Prop(ERealMesh::Cylinder, ERealFinish::Iron, S.Fg, Middle, FVector(88.f, 88.f, 10.f));
 		Prop(ERealMesh::Wedge, ERealFinish::Brass, S.Fg, Middle + FVector(0.f, 0.f, 10.f), FVector(60.f, 20.f, 10.f), FRotator(0.f, Turn, 0.f));
 		return true;
@@ -603,8 +651,8 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		return true;
 	case EZztCellKind::Line:
 	{
-		// A wooden fence along the line's runs, on the cobbles.
-		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		// A wooden fence along the line's runs, on the ground round it.
+		Ground(true);
 		FRealQuads& Q = RealQuads[static_cast<int32>(ERealSurface::Wood)];
 		const float H = S.Height * TileDepth * 0.7f;
 		const float CX = X + 0.5f;
@@ -656,7 +704,7 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 	{
 		// A doorway, turned across the way through it: where the squares to
 		// the north or south are open, the way runs north-south.
-		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		Ground(false);
 		const bool bNorthSouth = Open[0] || Open[1];
 		const FRotator Across(0.f, bNorthSouth ? 0.f : 90.f, 0.f);
 		// A frame of two posts and a lintel, in iron, across the doorway.
@@ -683,13 +731,13 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 	case EZztCellKind::Low:
 		if (Cell.Element == Zzt::Boulder)
 		{
-			RealFloor(ERealSurface::Cobbles, X, Y, White);
+			Ground(true);
 			const int32 Pick = static_cast<int32>(Turn * 7.f) % 3;
 			Prop(static_cast<ERealMesh>(static_cast<int32>(ERealMesh::BoulderA) + Pick), ERealFinish::Tinted, S.Fg, Middle,
 				FVector(85.f, 110.f, 80.f), FRotator(0.f, Turn, 0.f));
 			return true;
 		}
-		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		Ground(true);
 		if (Cell.Element == Zzt::SliderNS || Cell.Element == Zzt::SliderEW)
 		{
 			// A wooden crate in its colour, with brass runners along the way
@@ -727,7 +775,7 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		}
 		else
 		{
-			RealFloor(ERealSurface::Cobbles, X, Y, White);
+			Ground(Cell.Element != Zzt::Player);
 		}
 		const uint8 C = S.Fg;
 		auto Person = [&](uint8 Color, ERealFinish Coat = ERealFinish::Paint)
