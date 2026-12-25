@@ -870,8 +870,17 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			FireCells.Add(Y * Zzt::BoardWidth + X);
 			return true;
 		case Zzt::Scroll:
+		{
+			// A rolled parchment lying on the ground, a wooden rod's knob at
+			// each end.
+			const FVector Axis = FRotator(0.f, Turn, 0.f).RotateVector(FVector(0.f, 1.f, 0.f));
 			Prop(ERealMesh::Cylinder, ERealFinish::Paper, C, Middle, FVector(20.f, 20.f, 65.f), FRotator(0.f, Turn, 90.f));
+			for (const float Sign : {-1.f, 1.f})
+			{
+				Prop(ERealMesh::Cylinder, ERealFinish::Wood, 6, Middle + Axis * (34.f * Sign), FVector(26.f, 26.f, 7.f), FRotator(0.f, Turn, 90.f));
+			}
 			return true;
+		}
 		case Zzt::Bomb:
 			Prop(ERealMesh::Sphere, ERealFinish::Iron, C, Middle, FVector(52.f, 52.f, 52.f));
 			Prop(ERealMesh::Cylinder, ERealFinish::Paper, 0, Middle + FVector(0.f, 0.f, 50.f), FVector(5.f, 5.f, 14.f));
