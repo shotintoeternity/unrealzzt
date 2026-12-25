@@ -761,14 +761,21 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			return true;
 		case Zzt::Ammo:
 		{
-			// A box of cartridges in its colour, filling the square as the
-			// glyph does, with a two by three block of brass rounds in it.
+			// A grey steel ammunition box filling the square as the glyph
+			// does, banded in the glyph's colour, with a two by three block
+			// of brass rounds standing in it.
 			const FRotator Box(0.f, FMath::GridSnap(Turn, 90.f), 0.f);
-			Prop(ERealMesh::Cube, ERealFinish::Paint, C, Middle, FVector(62.f, 46.f, 22.f), Box);
+			Prop(ERealMesh::Cube, ERealFinish::Iron, 7, Middle, FVector(62.f, 46.f, 22.f), Box);
+			Prop(ERealMesh::Cube, ERealFinish::Paint, C, Middle + FVector(0.f, 0.f, 8.f), FVector(64.f, 48.f, 7.f), Box);
+			// A stencilled stripe across the lid, between the rows, so the
+			// colour shows from above too.
+			Prop(ERealMesh::Cube, ERealFinish::Paint, C, Middle + FVector(0.f, 0.f, 22.f), FVector(62.f, 12.f, 1.f), Box);
 			for (int32 I = 0; I < 6; ++I)
 			{
 				const FVector Offset = Box.RotateVector(FVector((I % 3 - 1) * 17.f, (I / 3 - 0.5f) * 18.f, 0.f));
-				Prop(ERealMesh::Cylinder, ERealFinish::Brass, 14, Middle + Offset + FVector(0.f, 0.f, 18.f), FVector(11.f, 11.f, 16.f));
+				// A polished case with a copper point.
+				Prop(ERealMesh::Cylinder, ERealFinish::Gold, 14, Middle + Offset + FVector(0.f, 0.f, 16.f), FVector(8.f, 8.f, 16.f));
+				Prop(ERealMesh::Cone, ERealFinish::Brass, 6, Middle + Offset + FVector(0.f, 0.f, 32.f), FVector(8.f, 8.f, 9.f));
 			}
 			return true;
 		}
