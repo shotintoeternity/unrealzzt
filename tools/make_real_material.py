@@ -116,7 +116,27 @@ link(tinted, "", color, "B")
 link(scalar("TintAmount", 0.0), "", color, "Alpha")
 mel.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
-mel.connect_material_property(scalar("Roughness", 0.7), "", unreal.MaterialProperty.MP_ROUGHNESS)
+roughness = scalar("Roughness", 0.7)
+# An ARM map (occlusion, roughness, metal), where the surface has one: UseArm
+# 1 takes roughness and occlusion from it. It needs a masks texture for its
+# default, so it is left out until the free textures are imported.
+ARM_DEFAULT = "/Game/Free/Textures/metal_plate_arm"
+if eal.does_asset_exist(ARM_DEFAULT):
+    arm = node(unreal.MaterialExpressionTextureSampleParameter2D, parameter_name="ARM",
+               texture=unreal.load_asset(ARM_DEFAULT), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    link(tiled, "", arm, "UVs")
+    use_arm = scalar("UseArm", 0.0)
+    arm_rough = node(unreal.MaterialExpressionLinearInterpolate)
+    link(roughness, "", arm_rough, "A")
+    link(arm, "G", arm_rough, "B")
+    link(use_arm, "", arm_rough, "Alpha")
+    roughness = arm_rough
+    arm_ao = node(unreal.MaterialExpressionLinearInterpolate)
+    link(const(1.0), "", arm_ao, "A")
+    link(arm, "R", arm_ao, "B")
+    link(use_arm, "", arm_ao, "Alpha")
+    mel.connect_material_property(arm_ao, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+mel.connect_material_property(roughness, "", unreal.MaterialProperty.MP_ROUGHNESS)
 mel.connect_material_property(scalar("Metallic", 0.0), "", unreal.MaterialProperty.MP_METALLIC)
 mel.connect_material_property(scalar("Specular", 0.5), "", unreal.MaterialProperty.MP_SPECULAR)
 

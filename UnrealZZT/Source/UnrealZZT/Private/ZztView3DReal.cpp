@@ -5,7 +5,10 @@
 // block; the items are small objects (a gem a crystal, a key a metal ring, a
 // torch a burning stick); creatures and players stay standing glyph cards.
 // Every surface keeps its DOS colour as a tint, so a blue door reads blue.
-// The art is the engine's Starter Content, copied into /Game/StarterContent.
+// The art is the engine's Starter Content, copied into /Game/StarterContent,
+// and free Poly Haven models and textures under /Game/Free where they have
+// been imported (infra/runpod/free-assets.sh); without them the Starter art
+// stands in.
 #include "ZztView3D.h"
 
 #include "Components/StaticMeshComponent.h"
@@ -75,7 +78,7 @@ namespace
 		{TEXT("T_Rock_Slate_D"), TEXT("T_Rock_Slate_N"), 0.3f, 0.45f, 0.7f, 0.f, 0.4f, 0.f}, // Slate: other walls, sliders
 		{TEXT("T_CobbleStone_Pebble_D"), TEXT("T_CobbleStone_Pebble_N"), 0.3f, 0.f, 0.85f, 0.f, 0.4f, 0.f}, // Cobbles: the open floor
 		{TEXT("T_Concrete_Tiles_D"), TEXT("T_Concrete_Tiles_N"), 0.3f, 0.7f, 0.6f, 0.f, 0.5f, 0.f}, // Tiles: coloured floors
-		{TEXT("T_Ground_Grass_D"), TEXT("T_Ground_Grass_N"), 0.3f, 0.f, 0.9f, 0.f, 0.3f, 0.f}, // Grass: under forest
+		{TEXT("T_Ground_Grass_D"), TEXT("T_Ground_Grass_N"), 0.3f, 0.8f, 0.9f, 0.f, 0.3f, 0.f}, // Grass: under forest, in its colour
 		{nullptr, TEXT("T_Water_N"), 0.35f, 1.f, 0.04f, 0.f, 1.f, 0.f}, // Water
 		{TEXT("T_Wood_Pine_D"), TEXT("T_Wood_Pine_N"), 1.f, 0.6f, 0.6f, 0.f, 0.4f, 0.f}, // Wood: doors, fences
 		{TEXT("T_Metal_Steel_D"), TEXT("T_Metal_Steel_N"), 0.5f, 0.4f, 0.35f, 1.f, 0.5f, 0.f}, // Metal: ricochets
@@ -111,6 +114,48 @@ namespace
 		TEXT("/Shapes/Shape_Wedge_A.Shape_Wedge_A"),
 		TEXT("/Props/SM_Door.SM_Door"),
 	};
+
+	// The free nature models after the Starter meshes, in ERealMesh order,
+	// with the Starter mesh each falls back to (0 the bush, 1 the rock).
+	const TPair<const TCHAR*, int32> FreeMeshes[] = {
+		{TEXT("shrub_02_a"), 0},
+		{TEXT("fir_sapling_a"), 0},
+		{TEXT("fir_sapling_b"), 0},
+		{TEXT("fir_sapling_c"), 0},
+		{TEXT("boulder_01"), 1},
+		{TEXT("rock_07"), 1},
+		{TEXT("stone_01"), 1},
+		{TEXT("pine_sapling_small_a"), 0},
+	};
+
+	// The free surface textures (Poly Haven, CC0), in ERealSurface order,
+	// each with its repeats per metre from the texture's real size; null
+	// keeps the Starter texture. Each has colour, normal and ARM maps under
+	// /Game/Free/Textures.
+	const TPair<const TCHAR*, float> FreeSurfaces[] = {
+		{TEXT("castle_brick_02_white"), 0.4f}, // Brick
+		{TEXT("castle_brick_07"), 0.4f}, // OldBrick
+		{TEXT("castle_wall_varriation"), 0.5f}, // Stone
+		{TEXT("castle_wall_slates"), 0.4f}, // Slate
+		{TEXT("cobblestone_floor_08"), 0.5f}, // Cobbles
+		{TEXT("floor_tiles_02"), 0.25f}, // Tiles
+		{TEXT("leafy_grass"), 0.5f}, // Grass
+		{nullptr, 0.f}, // Water
+		{TEXT("brown_planks_05"), 1.f}, // Wood
+		{TEXT("metal_plate"), 2.f}, // Metal
+		{nullptr, 0.f}, // Glow
+	};
+
+	UTexture2D* FreeTexture(const TCHAR* Name, const TCHAR* Map)
+	{
+		const FString Asset = FString::Printf(TEXT("%s_%s"), Name, Map);
+		const FString Package = FString::Printf(TEXT("/Game/Free/Textures/%s"), *Asset);
+		if (!FPackageName::DoesPackageExist(Package))
+		{
+			return nullptr;
+		}
+		return LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("%s.%s"), *Package, *Asset));
+	}
 
 	UTexture2D* StarterTexture(const TCHAR* Name)
 	{
@@ -203,11 +248,26 @@ void AZztView3D::LoadReal()
 		UE_LOG(LogTemp, Error, TEXT("ZZT: /Game/ZZT/M_ZztReal is missing; run tools/make_real_material.py"));
 		return;
 	}
+	static_assert(UE_ARRAY_COUNT(FreeSurfaces) == static_cast<int32>(ERealSurface::Count), "one free texture entry per surface");
 	SurfaceMaterials.Reset();
 	for (int32 I = 0; I < static_cast<int32>(ERealSurface::Count); ++I)
 	{
 		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(RealBaseMaterial, this);
 		ApplySpec(M, Surfaces[I]);
+		if (const TCHAR* Free = FreeSurfaces[I].Key)
+		{
+			UTexture2D* Base = FreeTexture(Free, TEXT("diff"));
+			UTexture2D* Normal = FreeTexture(Free, TEXT("nor_dx"));
+			UTexture2D* Arm = FreeTexture(Free, TEXT("arm"));
+			if (Base && Normal && Arm)
+			{
+				M->SetTextureParameterValue(TEXT("Base"), Base);
+				M->SetTextureParameterValue(TEXT("Normal"), Normal);
+				M->SetTextureParameterValue(TEXT("ARM"), Arm);
+				M->SetScalarParameterValue(TEXT("UseArm"), 1.f);
+				M->SetScalarParameterValue(TEXT("Tiling"), FreeSurfaces[I].Value);
+			}
+		}
 		M->SetScalarParameterValue(TEXT("UseVertexTint"), 1.f);
 		if (I == static_cast<int32>(ERealSurface::Water))
 		{
@@ -222,6 +282,18 @@ void AZztView3D::LoadReal()
 	{
 		RealMeshes.Add(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s%s"), Starter, Path)));
 	}
+	static_assert(UE_ARRAY_COUNT(MeshPaths) + UE_ARRAY_COUNT(FreeMeshes) == static_cast<int32>(ERealMesh::Count), "one mesh per ERealMesh");
+	for (const TPair<const TCHAR*, int32>& Free : FreeMeshes)
+	{
+		UStaticMesh* Mesh = nullptr;
+		const FString Package = FString::Printf(TEXT("/Game/Free/Models/%s"), Free.Key);
+		if (FPackageName::DoesPackageExist(Package))
+		{
+			Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s.%s"), *Package, Free.Key));
+		}
+		RealMeshes.Add(Mesh ? Mesh : RealMeshes[Free.Value].Get());
+	}
+	bRealTrees = RealMeshes[static_cast<int32>(ERealMesh::Pine)] != RealMeshes[static_cast<int32>(ERealMesh::Bush)];
 	// Creature models, where they have been imported
 	// (tools/import_creatures.py); the rest keep their figures.
 	const TPair<uint8, const TCHAR*> CreatureNames[] = {
@@ -446,9 +518,25 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		return true;
 	}
 	case EZztCellKind::Forest:
-		RealFloor(ERealSurface::Grass, X, Y, White);
-		Prop(ERealMesh::Bush, ERealFinish::Own, 0, Middle, FVector(110.f, 160.f, 95.f), FRotator(0.f, Turn, 0.f));
+	{
+		// A close stand of young firs, four to the square in a jittered two
+		// by two, each picked, sized and turned by the square, so that from
+		// above their needles close into the solid green of a ZZT forest; on
+		// ground in the forest's colour, shaded as a forest floor is: its
+		// background where it has one, since forest is usually black on green.
+		RealFloor(ERealSurface::Grass, X, Y, (S.Bg != 0 ? Bg : Fg) * 0.35f);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const float H = FMath::Frac(FMath::Sin((X * 4 + I) * 12.9898f + Y * 78.233f) * 43758.5453f);
+			const float Across = ((I & 1) ? 26.f : -26.f) + (H - 0.5f) * 18.f;
+			const float Along = ((I & 2) ? 44.f : -44.f) + (FMath::Frac(H * 7.f) - 0.5f) * 30.f;
+			const float Grow = 0.85f + 0.3f * FMath::Frac(H * 13.f);
+			const ERealMesh Fir = static_cast<ERealMesh>(static_cast<int32>(ERealMesh::ForestA) + static_cast<int32>(H * 3.f) % 3);
+			Prop(Fir, ERealFinish::Own, 0, Middle + FVector(Across, Along, 0.f), FVector(85.f, 95.f, 125.f) * Grow,
+				FRotator(0.f, Turn + I * 97.f, 0.f));
+		}
 		return true;
+	}
 	case EZztCellKind::Gate:
 	{
 		// A doorway, turned across the way through it: where the squares to
@@ -481,7 +569,9 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		if (Cell.Element == Zzt::Boulder)
 		{
 			RealFloor(ERealSurface::Cobbles, X, Y, White);
-			Prop(ERealMesh::Rock, ERealFinish::Own, 0, Middle, FVector(85.f, 110.f, 80.f), FRotator(0.f, Turn, 0.f));
+			const int32 Pick = static_cast<int32>(Turn * 7.f) % 3;
+			Prop(static_cast<ERealMesh>(static_cast<int32>(ERealMesh::BoulderA) + Pick), ERealFinish::Own, 0, Middle,
+				FVector(85.f, 110.f, 80.f), FRotator(0.f, Turn, 0.f));
 			return true;
 		}
 		RealFloor(ERealSurface::Cobbles, X, Y, White);
@@ -818,9 +908,14 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 				}
 				return true;
 			case 0x05:
-				Prop(ERealMesh::Bush, ERealFinish::Own, 0, Middle, FVector(100.f, 140.f, 90.f), Facing);
+				Prop(ERealMesh::Shrub, ERealFinish::Own, 0, Middle, FVector(100.f, 140.f, 90.f), Facing);
 				return true;
 			case 0x06:
+				if (bRealTrees)
+				{
+					Prop(ERealMesh::Pine, ERealFinish::Own, 0, Middle, FVector(110.f, 110.f, 190.f), Facing);
+					return true;
+				}
 				Prop(ERealMesh::Cylinder, ERealFinish::Wood, C, Middle, FVector(14.f, 14.f, 70.f));
 				Prop(ERealMesh::Cone, ERealFinish::Hide, 2, Middle + FVector(0.f, 0.f, 50.f), FVector(80.f, 80.f, 110.f), Facing);
 				return true;

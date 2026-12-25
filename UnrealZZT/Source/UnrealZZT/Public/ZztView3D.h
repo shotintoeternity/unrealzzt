@@ -148,7 +148,14 @@ private:
 
 	// The true photoreal look (ZztView3DReal.cpp).
 	enum class ERealSurface : uint8 { Brick, OldBrick, Stone, Slate, Cobbles, Tiles, Grass, Water, Wood, Metal, Glow, Count };
-	enum class ERealMesh : uint8 { Bush, Rock, Cube, Cylinder, Sphere, Pyramid, Torus, Cone, Capsule, Wedge, Door, Count };
+	// Bush to Door are Starter Content; the rest are the free nature models
+	// (infra/runpod/free-assets.sh), each standing in for a Starter one
+	// where it has not been imported.
+	enum class ERealMesh : uint8
+	{
+		Bush, Rock, Cube, Cylinder, Sphere, Pyramid, Torus, Cone, Capsule, Wedge, Door,
+		Shrub, ForestA, ForestB, ForestC, BoulderA, BoulderB, BoulderC, Pine, Count
+	};
 	// A prop's finish; Own keeps the mesh's own material.
 	enum class ERealFinish : uint8 { Own, Brass, Gold, Crystal, Paper, Iron, Wood, Orb, Hide, Gloss, Paint, Count };
 	struct FRealQuads
@@ -201,6 +208,9 @@ private:
 
 	bool bReal = false;
 	bool bRealLoaded = false;
+	// Whether the free tree models were imported; without them a tree is
+	// built from a trunk and a cone.
+	bool bRealTrees = false;
 	FRealQuads RealQuads[static_cast<int32>(ERealSurface::Count)];
 	// What each surface section last uploaded, so a rebuild for a creature
 	// that moved leaves the walls and floors (and their ray tracing
