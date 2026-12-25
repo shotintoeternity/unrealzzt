@@ -562,6 +562,22 @@ void AZztGameMode::HandleEvent(const FZztProtocolEvent& Event)
 			bPaused = Event.bPaused;
 		}
 	}
+	else if (Event.Type == TEXT("debugPrompt"))
+	{
+		if (IsMine(Event))
+		{
+			// GameDebugPrompt: the bare eleven-wide sidebar field, any
+			// characters. Escape still sends the empty command, since vanilla
+			// runs the rest of the routine either way.
+			OpenEntry(FString(), FString(), 11, FString(), [this](const FString* Text)
+			{
+				if (Connection)
+				{
+					Connection->SendDebugCommand(Text ? *Text : FString());
+				}
+			});
+		}
+	}
 	else if (Event.Type == TEXT("savePrompt"))
 	{
 		if (IsMine(Event))

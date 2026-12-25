@@ -63,6 +63,7 @@ public:
 	// Raw JSON from ZztProtocol, for the requests that carry no game input.
 	void SendRaw(const FString& Json);
 	void SendSaveFilename(const FString& Name);
+	void SendDebugCommand(const FString& Text);
 	// Returns false when there is no room to send it to.
 	bool SendHighScoreName(const FString& Name);
 

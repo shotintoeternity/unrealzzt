@@ -245,6 +245,9 @@ namespace ZztProtocol
 	// The answer to a savePrompt: the file name, without .SAV.
 	FString SaveFilenameMessage(int64 PlayerId, const FString& Name);
 	FString HighScoreNameMessage(int64 PlayerId, const FString& Name);
+	// The answer to a debugPrompt (the '?' cheat prompt): the text typed,
+	// empty when it was cancelled.
+	FString DebugCommandMessage(int64 PlayerId, const FString& Text);
 
 	// The command bytes that are not letters (zztmmo keys.ts).
 	constexpr uint8 KeyEnter = 13;

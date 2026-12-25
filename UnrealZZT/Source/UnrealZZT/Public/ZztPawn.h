@@ -2,7 +2,8 @@
 // (ZztCameraRig); the hands are the server's keymask, with zztmmo's 3D keys:
 // the arrows always walk (read in the body's frame at eye level), A/D turn,
 // W/S look (or walk at eye level), V or 3 switch world and classic, F stands
-// up, G ghosts, the wheel zooms, I is the isometric preset.
+// up, G ghosts, the wheel zooms (and + or - in the isometric view), I is the
+// isometric preset.
 #pragma once
 
 #include "CoreMinimal.h"

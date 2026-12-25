@@ -59,7 +59,7 @@ public:
 	// step a quarter turn on. It is also the compass facing the arrows are
 	// read in, so Up always walks toward the top-right of the screen.
 	int32 IsoQuarter = 0;
-	static constexpr float IsoWidthMin = 14.f;
+	static constexpr float IsoWidthMin = 8.f;
 	static constexpr float IsoWidthMax = 90.f;
 	static constexpr float IsoWidthDefault = 40.f;
 	float IsoWidth = IsoWidthDefault;

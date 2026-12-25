@@ -378,6 +378,15 @@ FString ZztProtocol::SaveFilenameMessage(int64 PlayerId, const FString& Name)
 	return Write(Obj);
 }
 
+FString ZztProtocol::DebugCommandMessage(int64 PlayerId, const FString& Text)
+{
+	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+	Obj->SetStringField(TEXT("type"), TEXT("debugCommand"));
+	Obj->SetNumberField(TEXT("playerId"), static_cast<double>(PlayerId));
+	Obj->SetStringField(TEXT("text"), Text);
+	return Write(Obj);
+}
+
 FString ZztProtocol::HighScoreNameMessage(int64 PlayerId, const FString& Name)
 {
 	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();

@@ -290,6 +290,14 @@ void UZztConnection::SendSaveFilename(const FString& Name)
 	}
 }
 
+void UZztConnection::SendDebugCommand(const FString& Text)
+{
+	if (IsConnected() && PlayerId != 0)
+	{
+		Socket->Send(ZztProtocol::DebugCommandMessage(PlayerId, Text));
+	}
+}
+
 bool UZztConnection::SendHighScoreName(const FString& Name)
 {
 	if (!IsConnected() || PlayerId == 0)

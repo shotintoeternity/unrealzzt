@@ -306,6 +306,23 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	BindPressed(PlayerInputComponent, EKeys::RightBracket, [TurnIso]() { TurnIso(1); });
 	BindPressed(PlayerInputComponent, EKeys::Comma, [TurnIso]() { TurnIso(-1); });
 	BindPressed(PlayerInputComponent, EKeys::Period, [TurnIso]() { TurnIso(1); });
+	// And zooms from the keyboard as the wheel does: + or = in, - out.
+	auto ZoomIso = [this](float Delta)
+	{
+		if (Rig.bIsometric && Rig.Mode == EZztViewMode::World && !PromptHasKeys())
+		{
+			Rig.Zoom(Delta);
+			PushKeymask();
+		}
+	};
+	for (const FKey& Key : {EKeys::Equals, EKeys::Add})
+	{
+		BindPressed(PlayerInputComponent, Key, [ZoomIso]() { ZoomIso(-60.f); }, true);
+	}
+	for (const FKey& Key : {EKeys::Hyphen, EKeys::Subtract})
+	{
+		BindPressed(PlayerInputComponent, Key, [ZoomIso]() { ZoomIso(60.f); }, true);
+	}
 
 	// The command keys (zztmmo keys.ts COMMAND_ACTIONS): T torch, P pause,
 	// B sound, H help, Q quit. The server answers each.
@@ -314,6 +331,15 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	BindPressed(PlayerInputComponent, EKeys::B, [this]() { PressCommandKey('B'); });
 	BindPressed(PlayerInputComponent, EKeys::H, [this]() { PressCommandKey('H'); });
 	BindPressed(PlayerInputComponent, EKeys::Q, [this]() { PressCommandKey('Q'); });
+	// '?' (Shift and / on a US keyboard) opens the cheat prompt.
+	BindPressed(PlayerInputComponent, EKeys::Slash, [this]()
+	{
+		const APlayerController* Player = Cast<APlayerController>(GetController());
+		if (Player && (Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift)))
+		{
+			PressCommandKey('?');
+		}
+	});
 
 	// L opens the Players window (client-side, like C).
 	BindPressed(PlayerInputComponent, EKeys::L, [this]()
