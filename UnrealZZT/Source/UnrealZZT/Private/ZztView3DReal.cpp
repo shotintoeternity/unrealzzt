@@ -651,33 +651,26 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		return true;
 	case EZztCellKind::Line:
 	{
-		// A wooden fence along the line's runs, on the ground round it.
+		// A line wall is a wall, drawn thin: stone in the line's colour, at
+		// a wall's height, running from the middle of its square toward
+		// each neighbour the glyph reaches, so that a building outlined in
+		// lines stands walled. Double lines are thicker walls than single.
 		Ground(true);
-		FRealQuads& Q = RealQuads[static_cast<int32>(ERealSurface::Wood)];
-		const float H = S.Height * TileDepth * 0.7f;
+		static const uint8 DoubleLines[] = {0xBA, 0xCD, 0xC9, 0xBB, 0xC8, 0xBC, 0xCC, 0xB9, 0xCB, 0xCA, 0xCE};
+		bool bDouble = false;
+		for (const uint8 G : DoubleLines)
+		{
+			bDouble |= Cell.Ch == G;
+		}
+		const float Half = bDouble ? 0.14f : 0.08f;
 		const float CX = X + 0.5f;
 		const float CZ = (Y + 0.5f) * TileDepth;
-		const float HX = 0.08f;
-		const float HZ = 0.08f * TileDepth;
-		auto Beam = [&](float BX0, float BX1, float BZ0, float BZ1, float Y0, float Y1)
-		{
-			Q.Quad({FVector(BX0, Y1, BZ0), FVector(BX1, Y1, BZ0), FVector(BX1, Y1, BZ1), FVector(BX0, Y1, BZ1)}, Fg);
-			Q.Quad({FVector(BX0, Y1, BZ1), FVector(BX1, Y1, BZ1), FVector(BX1, Y0, BZ1), FVector(BX0, Y0, BZ1)}, Fg);
-			Q.Quad({FVector(BX1, Y1, BZ0), FVector(BX0, Y1, BZ0), FVector(BX0, Y0, BZ0), FVector(BX1, Y0, BZ0)}, Fg);
-			Q.Quad({FVector(BX1, Y1, BZ1), FVector(BX1, Y1, BZ0), FVector(BX1, Y0, BZ0), FVector(BX1, Y0, BZ1)}, Fg);
-			Q.Quad({FVector(BX0, Y1, BZ0), FVector(BX0, Y1, BZ1), FVector(BX0, Y0, BZ1), FVector(BX0, Y0, BZ0)}, Fg);
-		};
-		// A post, and two rails toward each neighbour the line runs to.
-		Beam(CX - HX, CX + HX, CZ - HZ, CZ + HZ, 0.f, H);
-		for (const float RailY : {H * 0.45f, H * 0.85f})
-		{
-			const float R0 = RailY - 0.05f;
-			const float R1 = RailY + 0.05f;
-			if (S.Lines & 1) { Beam(CX - HX * 0.6f, CX + HX * 0.6f, Y * TileDepth, CZ, R0, R1); }
-			if (S.Lines & 2) { Beam(CX - HX * 0.6f, CX + HX * 0.6f, CZ, (Y + 1) * TileDepth, R0, R1); }
-			if (S.Lines & 4) { Beam(X, CX, CZ - HZ * 0.6f, CZ + HZ * 0.6f, R0, R1); }
-			if (S.Lines & 8) { Beam(CX, X + 1.f, CZ - HZ * 0.6f, CZ + HZ * 0.6f, R0, R1); }
-		}
+		const float HZ = Half * TileDepth;
+		RealSlab(ERealSurface::Stone, CX - Half, CX + Half, CZ - HZ, CZ + HZ, S.Height, Fg);
+		if (S.Lines & 1) { RealSlab(ERealSurface::Stone, CX - Half, CX + Half, Y * TileDepth, CZ - HZ, S.Height, Fg); }
+		if (S.Lines & 2) { RealSlab(ERealSurface::Stone, CX - Half, CX + Half, CZ + HZ, (Y + 1) * TileDepth, S.Height, Fg); }
+		if (S.Lines & 4) { RealSlab(ERealSurface::Stone, X, CX - Half, CZ - HZ, CZ + HZ, S.Height, Fg); }
+		if (S.Lines & 8) { RealSlab(ERealSurface::Stone, CX + Half, X + 1.f, CZ - HZ, CZ + HZ, S.Height, Fg); }
 		return true;
 	}
 	case EZztCellKind::Forest:
