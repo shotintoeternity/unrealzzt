@@ -425,7 +425,8 @@ void AZztView3D::RealSurroundings()
 {
 	// Four strips round the board, never under it, a hair below its floor,
 	// reaching far enough that first person sees grass to the horizon and
-	// the height fog takes the rest. The board's dark rim stays as its edge.
+	// the height fog takes the rest; and a low stone kerb along the board's
+	// edge, where the other looks draw a dark rim.
 	const float G = 150.f;
 	const float D = Zzt::BoardHeight * TileDepth;
 	const float BW = Zzt::BoardWidth;
@@ -440,6 +441,13 @@ void AZztView3D::RealSurroundings()
 	Strip(-G, BW + G, D, D + G);
 	Strip(-G, 0.f, 0.f, D);
 	Strip(BW, BW + G, 0.f, D);
+	constexpr float KerbWidth = 0.35f;
+	constexpr float KerbHeight = 0.1f;
+	const FVector Kerb(0.55f, 0.53f, 0.5f);
+	RealSlab(ERealSurface::Stone, -KerbWidth, BW + KerbWidth, -KerbWidth, 0.f, KerbHeight, Kerb);
+	RealSlab(ERealSurface::Stone, -KerbWidth, BW + KerbWidth, D, D + KerbWidth, KerbHeight, Kerb);
+	RealSlab(ERealSurface::Stone, -KerbWidth, 0.f, 0.f, D, KerbHeight, Kerb);
+	RealSlab(ERealSurface::Stone, BW, BW + KerbWidth, 0.f, D, KerbHeight, Kerb);
 
 	// Countryside on it: stands of young firs and the odd boulder, the same
 	// every time, none nearer the board than Clear so that no view of the

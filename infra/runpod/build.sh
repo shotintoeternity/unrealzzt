@@ -47,8 +47,22 @@ package)
 	echo "package exit $code"
 	exit $code
 	;;
+quick)
+	# After a code-only change: compile and restage the content the last
+	# package cooked, without cooking again, into an archive on local disk.
+	out=/local/package
+	[ -d /local ] || out="$HOME/work/package"
+	"$ue/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun "-project=$project" -platform=Linux -clientconfig=Development \
+		-build -skipcook -stage -pak -iostore -archive "-archivedirectory=$out" \
+		-unattended -utf8output -nop4 -nocompileeditor > "$HOME/work/package.log" 2>&1
+	code=$?
+	grep -E "Error:|error:" "$HOME/work/package.log" | head -20
+	tail -3 "$HOME/work/package.log"
+	echo "package exit $code"
+	exit $code
+	;;
 play)
-	game=$(ls "$HOME"/work/package/Linux/UnrealZZT.sh 2>/dev/null)
+	game=$(ls /local/package/Linux/UnrealZZT.sh "$HOME"/work/package/Linux/UnrealZZT.sh 2>/dev/null | head -1)
 	[ -n "$game" ] || { echo "no package; run build.sh package"; exit 2; }
 	DISPLAY=:0 LD_LIBRARY_PATH=/usr/local/lib:${LD_LIBRARY_PATH:-} nohup "$game" -vulkan -windowed -ResX=1600 -ResY=1000 -WinX=0 -WinY=40 \
 		> "$HOME/work/play.log" 2>&1 &
@@ -59,5 +73,5 @@ editor)
 	echo "editor starting on the desktop; first open compiles shaders"
 	;;
 *)
-	echo "usage: $0 unpack|build|test|editor"; exit 2 ;;
+	echo "usage: $0 unpack|build|test|package|quick|play|editor"; exit 2 ;;
 esac

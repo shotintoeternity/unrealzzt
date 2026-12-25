@@ -337,6 +337,11 @@ void AZztView3D::Surroundings(FQuads& Solid) const
 	const float GroundY = WaterDepth - 0.04f;
 	Solid.Quad({FVector(-G, GroundY, -G), FVector(BW + G, GroundY, -G), FVector(BW + G, GroundY, D + G), FVector(-G, GroundY, D + G)},
 		0x20, Black, GroundBg, true, ShadeTop);
+	if (bReal)
+	{
+		// The true photoreal look lays a stone kerb of its own.
+		return;
+	}
 	const float Rim = 0.2f;
 	const float RimW = 0.5f;
 	auto Box = [&](float X0, float X1, float Z0, float Z1)
