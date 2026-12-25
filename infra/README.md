@@ -4,14 +4,17 @@ One `g5.2xlarge` (8 vCPU, 32 GB RAM, NVIDIA A10G 24 GB) running Windows Server
 2022 in `us-east-1`, for UE 5.5 editor work over NICE DCV and, later, Pixel
 Streaming tests.
 
+Account ids and the bucket name live in `infra/local.env`, which is not tracked:
+copy `infra/local.env.example` and fill it in.
+
 ## Resources (all tagged `Project=unrealzzt`)
 
 | Resource | Name / id |
 |---|---|
 | Key pair | `unrealzzt-workstation` (private key `~/.ssh/unrealzzt-workstation.pem`, used only to decrypt the Administrator password) |
-| Security group | `sg-EXAMPLE`: DCV 8443 tcp/udp and RDP 3389 from one IP |
+| Security group | `UNREALZZT_SG`: DCV 8443 tcp/udp and RDP 3389 from one IP |
 | IAM role + instance profile | `unrealzzt-workstation`: `s3:GetObject` on `dcv-license.us-east-1/*` (the DCV license check on EC2), read and write on the handoff bucket, and `AmazonSSMManagedInstanceCore` so the Mac can run commands on it |
-| S3 bucket | `unrealzzt-handoff-EXAMPLE`, private: `src/` holds the source zip and the server bundle, `out/` build and test logs (expire after 14 days) |
+| S3 bucket | `UNREALZZT_BUCKET`, private: `src/` holds the source zip and the server bundle, `out/` build and test logs (expire after 14 days) |
 | Instance | `unrealzzt-workstation`, launched by `launch-workstation.sh` |
 
 ## First boot
@@ -62,7 +65,7 @@ Run Command; DCV is only needed to look at the game.
 infra/push.sh            # source (tracked files, edits included) + server bundle to S3
 infra/remote-build.sh    # push, unpack on the box, build UnrealZZTEditor, run the UnrealZZT tests
 infra/remote.sh 'Get-Content C:\work\build.log -Tail 50'   # any PowerShell
-aws s3 cp s3://unrealzzt-handoff-EXAMPLE/out/build.log -   # the full log
+. infra/local.env; aws s3 cp s3://$UNREALZZT_BUCKET/out/build.log -   # the full log
 ```
 
 The server, from the Mac:

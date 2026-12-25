@@ -4,7 +4,9 @@
 # workstation's first boot and remote-build.sh pick them up.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
-bucket=s3://unrealzzt-handoff-EXAMPLE
+here=$root/infra
+. "$here/settings.sh"
+bucket=s3://$UNREALZZT_BUCKET
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$root"

@@ -5,15 +5,16 @@
 # Usage: infra/remote-build.sh [--no-tests]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/settings.sh"
 "$here/push.sh"
 tests=1; [ "${1:-}" = --no-tests ] && tests=0
 # Presigned links work on either cloud; only the AWS box has bucket credentials.
-src=$(aws s3 presign s3://unrealzzt-handoff-EXAMPLE/src/unrealzzt.zip --expires-in 3600)
+src=$(aws s3 presign s3://$UNREALZZT_BUCKET/src/unrealzzt.zip --expires-in 3600)
 REMOTE_TIMEOUT=5400 "$here/remote.sh" "
 \$ErrorActionPreference = 'Stop'
 \$aws = 'C:\Program Files\Amazon\AWSCLIV2\aws.exe'
 \$ue = 'C:\Program Files\Epic Games\UE_5.5'
-\$bucket = 's3://unrealzzt-handoff-EXAMPLE'
+\$bucket = 's3://$UNREALZZT_BUCKET'
 if (-not (Test-Path \$ue)) { Write-Output 'UE 5.5 is not installed yet (Epic Games Launcher)'; exit 3 }
 Invoke-WebRequest -UseBasicParsing -Uri '$src' -OutFile C:\setup\unrealzzt.zip
 Expand-Archive -Force C:\setup\unrealzzt.zip C:\work\unrealzzt

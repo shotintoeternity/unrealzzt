@@ -1,7 +1,7 @@
 # Shared settings for the Azure workstation. Every az call passes
 # --subscription explicitly: the CLI's default subscription belongs to other
 # work and is never changed or relied on here.
-AZ_SUB=00000000-0000-0000-0000-000000000000   # "Personal", personal pay-as-you-go
+. "$(git -C "$here" rev-parse --show-toplevel)/infra/settings.sh"   # sets AZ_SUB
 AZ_RG=unrealzzt
 AZ_LOC=eastus
 AZ_VM=unrealzzt-ws

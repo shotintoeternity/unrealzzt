@@ -8,7 +8,8 @@
 #   infra/wait-and-launch.sh
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-sg=${UNREALZZT_SG:-sg-EXAMPLE}
+. "$here/settings.sh"
+sg=$UNREALZZT_SG
 need=8
 
 say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }

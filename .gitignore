@@ -6,3 +6,6 @@ UnrealZZT/Content/StarterContent/
 
 # Imported creature models, made by infra/runpod/creature-models.sh.
 UnrealZZT/Content/Creatures/
+
+# Account ids and bucket name; see infra/local.env.example.
+infra/local.env

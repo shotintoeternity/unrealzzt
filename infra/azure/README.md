@@ -1,8 +1,7 @@
 # Azure Windows GPU workstation
 
 The same job as the AWS box, on the personal pay-as-you-go subscription
-"Personal" (`00000000-0000-0000-0000-000000000000`, tenant "Default
-Directory"). Every command passes `--subscription` explicitly; the CLI's
+(`AZ_SUB` in `infra/local.env`). Every command passes `--subscription` explicitly; the CLI's
 default subscription belongs to other work and is left alone.
 
 ## What it is

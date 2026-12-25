@@ -56,8 +56,8 @@ echo "nvidia driver extension installed"
 # Deallocate every night at 02:00 in UTC+7 (19:00 UTC), in case it is left on.
 az_ vm auto-shutdown -g "$AZ_RG" -n "$AZ_VM" --time 1900 -o none
 
-src=$(aws s3 presign s3://unrealzzt-handoff-EXAMPLE/src/unrealzzt.zip --expires-in 86400)
-srv=$(aws s3 presign s3://unrealzzt-handoff-EXAMPLE/src/zzt-server-windows.zip --expires-in 86400)
+src=$(aws s3 presign s3://$UNREALZZT_BUCKET/src/unrealzzt.zip --expires-in 86400)
+srv=$(aws s3 presign s3://$UNREALZZT_BUCKET/src/zzt-server-windows.zip --expires-in 86400)
 az_ vm run-command create -g "$AZ_RG" --vm-name "$AZ_VM" --name setup --location "$AZ_LOC" \
 	--async-execution true --timeout-in-seconds 10800 \
 	--script "$(cat "$here/setup.ps1")" \

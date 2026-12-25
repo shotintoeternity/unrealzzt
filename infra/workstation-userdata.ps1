@@ -56,9 +56,9 @@ Write-Output "aws cli installer exited"
 # The source tree and the Windows server bundle, if the Mac has pushed them.
 $aws = "C:\Program Files\Amazon\AWSCLIV2\aws.exe"
 New-Item -ItemType Directory -Force -Path C:\work | Out-Null
-& $aws s3 cp s3://unrealzzt-handoff-EXAMPLE/src/unrealzzt.zip C:\setup\unrealzzt.zip
+& $aws s3 cp s3://@BUCKET@/src/unrealzzt.zip C:\setup\unrealzzt.zip
 if (Test-Path C:\setup\unrealzzt.zip) { Expand-Archive -Force C:\setup\unrealzzt.zip C:\work\unrealzzt }
-& $aws s3 cp s3://unrealzzt-handoff-EXAMPLE/src/zzt-server-windows.zip C:\setup\server.zip
+& $aws s3 cp s3://@BUCKET@/src/zzt-server-windows.zip C:\setup\server.zip
 if (Test-Path C:\setup\server.zip) { Expand-Archive -Force C:\setup\server.zip C:\work\zzt-server }
 Write-Output "handoff files fetched"
 
