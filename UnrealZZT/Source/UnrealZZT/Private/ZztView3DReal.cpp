@@ -23,6 +23,38 @@
 
 namespace
 {
+	struct FZztBoxGlyph
+	{
+		int32 Lines = 0;
+		bool bDouble = false;
+	};
+
+	// The strokes of each code page 437 box-drawing glyph, as Lines bits
+	// (1 north, 2 south, 4 west, 8 east), and whether any stroke is double.
+	FZztBoxGlyph BoxGlyph(uint8 Ch)
+	{
+		struct FEntry { uint8 Ch; int32 Lines; bool bDouble; };
+		static const FEntry Table[] = {
+			{0xB3, 3, false}, {0xC4, 12, false}, {0xC5, 15, false}, {0xDA, 10, false}, {0xBF, 6, false},
+			{0xC0, 9, false}, {0xD9, 5, false}, {0xC3, 11, false}, {0xB4, 7, false}, {0xC2, 14, false},
+			{0xC1, 13, false},
+			{0xBA, 3, true}, {0xCD, 12, true}, {0xCE, 15, true}, {0xC9, 10, true}, {0xBB, 6, true},
+			{0xC8, 9, true}, {0xBC, 5, true}, {0xCC, 11, true}, {0xB9, 7, true}, {0xCB, 14, true},
+			{0xCA, 13, true},
+			{0xD5, 10, true}, {0xD6, 10, true}, {0xB8, 6, true}, {0xB7, 6, true}, {0xD4, 9, true},
+			{0xD3, 9, true}, {0xBE, 5, true}, {0xBD, 5, true}, {0xC6, 11, true}, {0xC7, 11, true},
+			{0xB5, 7, true}, {0xB6, 7, true}, {0xD1, 14, true}, {0xD2, 14, true}, {0xCF, 13, true},
+			{0xD0, 13, true}, {0xD8, 15, true}, {0xD7, 15, true},
+		};
+		for (const FEntry& E : Table)
+		{
+			if (E.Ch == Ch)
+			{
+				return {E.Lines, E.bDouble};
+			}
+		}
+		return {};
+	}
 	const uint32 RealEga[16] = {
 		0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA,
 		0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF,
@@ -541,6 +573,21 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		}
 		RealFloor(ERealSurface::Cobbles, X, Y, White);
 	};
+	// A wall drawn thin: stone in the cell's colour, a post in the middle of
+	// the square and an arm toward each side the Lines bits name (1 north,
+	// 2 south, 4 west, 8 east). Double lines are thicker walls than single.
+	auto LineWall = [&](int32 Lines, bool bDouble, float Height)
+	{
+		const float Half = bDouble ? 0.14f : 0.08f;
+		const float CX = X + 0.5f;
+		const float CZ = (Y + 0.5f) * TileDepth;
+		const float HZ = Half * TileDepth;
+		RealSlab(ERealSurface::Stone, CX - Half, CX + Half, CZ - HZ, CZ + HZ, Height, Fg);
+		if (Lines & 1) { RealSlab(ERealSurface::Stone, CX - Half, CX + Half, Y * TileDepth, CZ - HZ, Height, Fg); }
+		if (Lines & 2) { RealSlab(ERealSurface::Stone, CX - Half, CX + Half, CZ + HZ, (Y + 1) * TileDepth, Height, Fg); }
+		if (Lines & 4) { RealSlab(ERealSurface::Stone, X, CX - Half, CZ - HZ, CZ + HZ, Height, Fg); }
+		if (Lines & 8) { RealSlab(ERealSurface::Stone, CX + Half, X + 1.f, CZ - HZ, CZ + HZ, Height, Fg); }
+	};
 	// This look is exposed for the Starter Content's light textures, well
 	// below the diorama, so its lights burn brighter to read the same.
 	constexpr float RealLightScale = 4.f;
@@ -656,21 +703,7 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		// each neighbour the glyph reaches, so that a building outlined in
 		// lines stands walled. Double lines are thicker walls than single.
 		Ground(true);
-		static const uint8 DoubleLines[] = {0xBA, 0xCD, 0xC9, 0xBB, 0xC8, 0xBC, 0xCC, 0xB9, 0xCB, 0xCA, 0xCE};
-		bool bDouble = false;
-		for (const uint8 G : DoubleLines)
-		{
-			bDouble |= Cell.Ch == G;
-		}
-		const float Half = bDouble ? 0.14f : 0.08f;
-		const float CX = X + 0.5f;
-		const float CZ = (Y + 0.5f) * TileDepth;
-		const float HZ = Half * TileDepth;
-		RealSlab(ERealSurface::Stone, CX - Half, CX + Half, CZ - HZ, CZ + HZ, S.Height, Fg);
-		if (S.Lines & 1) { RealSlab(ERealSurface::Stone, CX - Half, CX + Half, Y * TileDepth, CZ - HZ, S.Height, Fg); }
-		if (S.Lines & 2) { RealSlab(ERealSurface::Stone, CX - Half, CX + Half, CZ + HZ, (Y + 1) * TileDepth, S.Height, Fg); }
-		if (S.Lines & 4) { RealSlab(ERealSurface::Stone, X, CX - Half, CZ - HZ, CZ + HZ, S.Height, Fg); }
-		if (S.Lines & 8) { RealSlab(ERealSurface::Stone, CX + Half, X + 1.f, CZ - HZ, CZ + HZ, S.Height, Fg); }
+		LineWall(S.Lines, BoxGlyph(Cell.Ch).bDouble, S.Height);
 		return true;
 	}
 	case EZztCellKind::Forest:
@@ -1205,7 +1238,17 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 				return true;
 			}
 			default:
+			{
+				// A box-drawing glyph is a fence or a wall outline, and reaches
+				// where its strokes go.
+				const FZztBoxGlyph Box = BoxGlyph(Cell.Ch);
+				if (Box.Lines > 0)
+				{
+					LineWall(Box.Lines, Box.bDouble, ZztClassify::WallHeight);
+					return true;
+				}
 				return false;
+			}
 			}
 		}
 		default:
