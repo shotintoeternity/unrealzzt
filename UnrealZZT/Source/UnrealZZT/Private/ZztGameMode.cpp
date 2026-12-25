@@ -15,6 +15,8 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "HAL/IConsoleManager.h"
 #include "ZztView3D.h"
 #include "ZztConnection.h"
@@ -206,6 +208,27 @@ void AZztGameMode::ApplyLook(int32 Look)
 	if (Picture)
 	{
 		Picture->Settings.AutoExposureBias = bReal ? RealExposureBias : bPhotoreal ? PhotorealExposureBias : 0.f;
+	}
+	// True photoreal has a sky with weather in it: the engine's own
+	// volumetric clouds, lit by the sun and the atmosphere.
+	if (bReal && !Clouds && GetWorld())
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Clouds = GetWorld()->SpawnActor<AVolumetricCloud>(AVolumetricCloud::StaticClass(), FTransform::Identity, Params);
+		if (Clouds)
+		{
+			if (UMaterialInterface* Cloud = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst")))
+			{
+				Clouds->FindComponentByClass<UVolumetricCloudComponent>()->SetMaterial(Cloud);
+			}
+		}
+	}
+	if (Clouds)
+	{
+		Clouds->SetActorHiddenInGame(!bReal);
+		Clouds->GetRootComponent()->SetVisibility(bReal, true);
 	}
 }
 
