@@ -822,18 +822,18 @@ board "Creatures"
   grid
   ############################################################
   #..........................................................#
-  #.AAAAA......AAAAA......AAAAA......AAAAA......AAAAA........#
-  #.A...A......A...A......A...A......A...A......A...A........#
-  #.A.B.A......A.C.A......A.D.A......A.E.A......A.F.A........#
-  #.A...A......A...A......A...A......A...A......A...A........#
-  #.AAAAA......AAAAA......AAAAA......AAAAA......AAAAA........#
+  #..........................................................#
+  #..AAA........AAA........AAA........AAA........AAA.........#
+  #..ABA........ACA........ADA........AEA........AFA.........#
+  #..AAA........AAA........AAA........AAA........AAA.........#
   #..........................................................#
   #..........................................................#
-  #.AAAAA......AAAAA......AAAAA......AAAAA......AAAAA........#
-  #.A...A......A...A......A...A......A...A......A...A........#
-  #.A.G.A......A.H.A......A.I.A......A.J.A......A.K.A........#
-  #.A...A......A...A......A...A......A...A......A...A........#
-  #.AAAAA......AAAAA......AAAAA......AAAAA......AAAAA........#
+  #..........................................................#
+  #..........................................................#
+  #..AAA........AAA........AAA........AAA........AAA.........#
+  #..AGA........AHA........AIA........AJA........AKA.........#
+  #..AAA........AAA........AAA........AAA........AAA.........#
+  #..........................................................#
   #..........................................................#
   #..........................................................#
   #..........................................................#
@@ -850,7 +850,7 @@ board "Creatures"
     . = Empty color 0x00
     # = Solid color 0x07
     @ = Player color 0x1F under Empty color 0x00
-    A = Normal color 0x08
+    A = Text-Blue color 0x20
     B = Lion color 0x0C
     C = Tiger color 0x0B
     D = Bear color 0x06
@@ -861,7 +861,7 @@ board "Creatures"
     I = Bomb color 0x0E
     J = Duplicator color 0x0F
     K = Blink wall color 0x0E
-    L = Water color 0x9F
+    L = Water color 0xF9
     M = Shark color 0x07
     N = Head color 0x09
     O = Segment color 0x09
@@ -879,7 +879,7 @@ board "Creatures"
     stat at 27,12 element Bomb cycle 0 p1 0 under Empty color 0x00
     stat at 38,12 element Duplicator cycle 0 step north p2 3 under Empty color 0x00
     stat at 49,12 element Blink wall cycle 0 p1 0 p2 4 step east under Empty color 0x00
-    stat at 8,19 element Shark cycle 0 p1 4 under Water color 0x9F
+    stat at 8,19 element Shark cycle 0 p1 4 under Water color 0xF9
     stat at 20,19 element Head cycle 0 p1 4 follower 13 under Empty color 0x00
     stat at 21,19 element Segment cycle 0 leader 12 follower 14 under Empty color 0x00
     stat at 22,19 element Segment cycle 0 leader 13 follower 15 under Empty color 0x00
@@ -958,7 +958,7 @@ board "Items"
     Y = Scroll color 0x0F
     Z = Passage color 0x0E
     a = Forest color 0x20
-    b = Water color 0x9F
+    b = Water color 0xF9
     c = Solid color 0x0E
     d = Normal color 0x0A
     e = Breakable color 0x0B

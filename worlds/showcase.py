@@ -86,9 +86,9 @@ for i,g in enumerate([0xDB,0xDB,0xDC,0xDC,0xDF,0xDF,0xDB]): obj(o,6+i,20,g,0x0C,
 
 c=Board('Creatures',(30,23))
 def pen(b,x,y):
-    for dx in range(-2,3):
-        for dy in range(-2,3):
-            if abs(dx)==2 or abs(dy)==2: b.tile(x+dx,y+dy,'Normal color 0x08')
+    # a pad of blue floor under each, low enough to see the creature from any side
+    for dx in range(-1,2):
+        for dy in range(-1,2): b.tile(x+dx,y+dy,'Text-Blue color 0x20')
 row=[('Lion','Lion color 0x0C','p1 4'),('Tiger','Tiger color 0x0B','p1 4'),('Bear','Bear color 0x06','p1 8'),
      ('Ruffian','Ruffian color 0x0D','p1 4'),('Slime','Slime color 0x0A','p2 4'),('Spinning gun','Spinning gun color 0x0E','p1 4'),
      ('Pusher','Pusher color 0x0F','step south'),('Bomb','Bomb color 0x0E','p1 0'),('Duplicator','Duplicator color 0x0F','step north p2 3'),
@@ -99,8 +99,8 @@ for i,(n,leg,extra) in enumerate(row):
     c.stat(x,y,leg,'element %s cycle 0 %s under Empty color 0x00'%(n,extra))
 # a shark in a pool
 for dx in range(-3,4):
-    for dy in range(-1,2): c.tile(8+dx,19+dy,'Water color 0x9F')
-c.stat(8,19,'Shark color 0x07','element Shark cycle 0 p1 4 under Water color 0x9F')
+    for dy in range(-1,2): c.tile(8+dx,19+dy,'Water color 0xF9')
+c.stat(8,19,'Shark color 0x07','element Shark cycle 0 p1 4 under Water color 0xF9')
 # a centipede, head then segments, linked
 base=len(c.stats)+1
 for i in range(5):
@@ -120,7 +120,7 @@ for i in range(7): it.tile(30+i*2,3,'Key color 0x%02X'%(9+i))
 for i,k in enumerate(['blue','green','cyan','red','purple','yellow','white']): it.tile(30+i*2,5,'Door color %s'%k)
 it.stat(46,3,'Scroll color 0x0F','element Scroll cycle 1 under Empty color 0x00',['"A scroll."'])
 it.stat(50,3,'Passage color 0x0E','element Passage cycle 0 p3 board "Objects" under Empty color 0x00')
-patches=['Forest color 0x20','Water color 0x9F','Solid color 0x0E','Normal color 0x0A','Breakable color 0x0B','Boulder color 0x06',
+patches=['Forest color 0x20','Water color 0xF9','Solid color 0x0E','Normal color 0x0A','Breakable color 0x0B','Boulder color 0x06',
          'Slider (NS) color 0x0F','Slider (EW) color 0x0F','Fake color 0x0D','Invisible color 0x0C','Ricochet color 0x0A','Clockwise color 0x0F','Counter color 0x0F','Empty color 0x00']
 for i,l in enumerate(patches):
     x0=3+(i%7)*8; y0=8+(i//7)*5
