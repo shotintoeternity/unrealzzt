@@ -8,7 +8,7 @@ events, then walks to the nearest passage and saves the boardChange that
 follows. The server must be built from zztmmo's unreal-protocol branch and
 serve TOWN. Needs the `websockets` package.
 """
-import asyncio, collections, json, os, sys, websockets
+import asyncio, collections, json, os, re, sys, websockets
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "ws://127.0.0.1:8080/ws?world=TOWN"
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
@@ -22,6 +22,9 @@ STEP = {(1, 0): 8, (-1, 0): 4, (0, 1): 2, (0, -1): 1}
 
 
 def save(name, raw):
+    # A resume token reattaches whoever holds it to the recorded player, so a
+    # recording keeps the field but never the live value.
+    raw = re.sub(r'"resumeToken":"[^"]*"', '"resumeToken":"recorded-token"', raw)
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, name), "w") as f:
         f.write(raw)
