@@ -1043,13 +1043,31 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 				return true;
 			case 0x01:
 			case 0x02:
-				Prop(ERealMesh::Capsule, ERealFinish::Hide, C, Middle, FVector(30.f, 22.f, 62.f), Facing);
-				Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle + FVector(0.f, 0.f, 58.f), FVector(28.f, 28.f, 28.f));
+			case 0x0B:
+			case 0x0C:
+			case 0xEA:
+			{
+				// A person: legs, a body and arms in the object's colour, a
+				// pale head with eyes, facing south as a face on the screen
+				// looks out of it.
+				const FRotator Front(0.f, 90.f, 0.f);
+				const FVector Fwd = Front.RotateVector(FVector(1.f, 0.f, 0.f));
+				const FVector Across = Front.RotateVector(FVector(0.f, 1.f, 0.f));
 				for (const float Sign : {-1.f, 1.f})
 				{
-					Prop(ERealMesh::Sphere, ERealFinish::Iron, 0, Ahead(12.f, 74.f) + Side * (6.f * Sign), FVector(5.f, 5.f, 5.f));
+					Prop(ERealMesh::Capsule, ERealFinish::Paint, C, Middle + Across * (8.f * Sign), FVector(12.f, 12.f, 50.f), Front);
+					Prop(ERealMesh::Capsule, ERealFinish::Paint, C, Middle + Across * (21.f * Sign) + FVector(0.f, 0.f, 44.f), FVector(9.f, 9.f, 40.f),
+						FRotator(0.f, 90.f, 8.f * Sign));
+				}
+				Prop(ERealMesh::Capsule, ERealFinish::Paint, C, Middle + FVector(0.f, 0.f, 42.f), FVector(32.f, 22.f, 46.f), Front);
+				Prop(ERealMesh::Capsule, ERealFinish::Paint, C, Middle + FVector(0.f, 0.f, 78.f), FVector(40.f, 16.f, 10.f), Front);
+				Prop(ERealMesh::Sphere, ERealFinish::Paper, 0, Middle + FVector(0.f, 0.f, 86.f), FVector(22.f, 22.f, 25.f));
+				for (const float Sign : {-1.f, 1.f})
+				{
+					Prop(ERealMesh::Sphere, ERealFinish::Iron, 0, Middle + Fwd * 9.5f + Across * (4.5f * Sign) + FVector(0.f, 0.f, 99.f), FVector(4.f, 4.f, 4.f));
 				}
 				return true;
+			}
 			case 0x05:
 				Prop(ERealMesh::Shrub, ERealFinish::Tinted, C, Middle, FVector(100.f, 140.f, 90.f), Facing);
 				return true;
@@ -1121,13 +1139,6 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 				}
 				return true;
 			}
-			case 0x0B:
-			case 0x0C:
-			case 0xEA:
-				// A figure with its head of its own: the others are people too.
-				Prop(ERealMesh::Capsule, ERealFinish::Hide, C, Middle, FVector(30.f, 22.f, 62.f), Facing);
-				Prop(ERealMesh::Sphere, ERealFinish::Hide, C, Middle + FVector(0.f, 0.f, 58.f), FVector(28.f, 28.f, 28.f));
-				return true;
 			default:
 				return false;
 			}
