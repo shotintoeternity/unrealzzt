@@ -79,7 +79,7 @@ namespace
 		{TEXT("T_CobbleStone_Pebble_D"), TEXT("T_CobbleStone_Pebble_N"), 0.3f, 0.f, 0.85f, 0.f, 0.4f, 0.f}, // Cobbles: the open floor
 		{TEXT("T_Concrete_Tiles_D"), TEXT("T_Concrete_Tiles_N"), 0.3f, 0.7f, 0.6f, 0.f, 0.5f, 0.f}, // Tiles: coloured floors
 		{TEXT("T_Ground_Grass_D"), TEXT("T_Ground_Grass_N"), 0.3f, 0.8f, 0.9f, 0.f, 0.3f, 0.f}, // Grass: under forest, in its colour
-		{nullptr, TEXT("T_Water_N"), 0.15f, 1.f, 0.1f, 0.f, 1.f, 0.f}, // Water: broad ripples, glinting rather than mirroring
+		{nullptr, TEXT("T_Water_N"), 0.15f, 1.f, 0.1f, 0.f, 0.5f, 0.f}, // Water: broad ripples, glinting rather than mirroring
 		{TEXT("T_Wood_Pine_D"), TEXT("T_Wood_Pine_N"), 1.f, 0.6f, 0.6f, 0.f, 0.4f, 0.f}, // Wood: doors, fences
 		{TEXT("T_Metal_Steel_D"), TEXT("T_Metal_Steel_N"), 0.5f, 0.4f, 0.35f, 1.f, 0.5f, 0.f}, // Metal: ricochets
 		{nullptr, nullptr, 1.f, 1.f, 0.3f, 0.f, 0.5f, 3.f}, // Glow: passages
@@ -430,7 +430,7 @@ void AZztView3D::RealSurroundings()
 	const float D = Zzt::BoardHeight * TileDepth;
 	const float BW = Zzt::BoardWidth;
 	const float At = -0.01f;
-	const FVector Meadow(0.22f, 0.3f, 0.12f);
+	const FVector Meadow(0.12f, 0.24f, 0.06f);
 	FRealQuads& Q = RealQuads[static_cast<int32>(ERealSurface::Grass)];
 	auto Strip = [&](float X0, float X1, float Z0, float Z1)
 	{
@@ -440,6 +440,36 @@ void AZztView3D::RealSurroundings()
 	Strip(-G, BW + G, D, D + G);
 	Strip(-G, 0.f, 0.f, D);
 	Strip(BW, BW + G, 0.f, D);
+
+	// Countryside on it: stands of young firs and the odd boulder, the same
+	// every time, none nearer the board than Clear so that no view of the
+	// board is hidden, thinning out with distance.
+	constexpr float Clear = 4.f;
+	constexpr float Reach = 40.f;
+	for (int32 I = 0; I < 900; ++I)
+	{
+		auto Hash = [I](float Salt) { return FMath::Frac(FMath::Sin(I * 12.9898f + Salt * 78.233f) * 43758.5453f); };
+		const float PX = -Reach + Hash(1.f) * (BW + 2.f * Reach);
+		const float PZ = -Reach + Hash(2.f) * (D + 2.f * Reach);
+		const float Out = FMath::Max(FMath::Max(-PX, PX - BW), FMath::Max(-PZ, PZ - D));
+		if (Out < Clear || Hash(3.f) > 1.f - (Out - Clear) / (Reach - Clear) * 0.6f)
+		{
+			continue;
+		}
+		const FVector Base = ToUnreal(PX, At, PZ);
+		const FRotator Turned(0.f, Hash(4.f) * 360.f, 0.f);
+		const float Grow = 0.8f + Hash(5.f) * 0.8f;
+		if (Hash(6.f) < 0.12f)
+		{
+			Props.Add({static_cast<ERealMesh>(static_cast<int32>(ERealMesh::BoulderA) + static_cast<int32>(Hash(7.f) * 3.f) % 3),
+				ERealFinish::Own, 0, Base, FVector(90.f, 110.f, 70.f) * Grow, Turned});
+		}
+		else
+		{
+			Props.Add({static_cast<ERealMesh>(static_cast<int32>(ERealMesh::ForestA) + static_cast<int32>(Hash(7.f) * 3.f) % 3),
+				ERealFinish::Own, 0, Base, FVector(110.f, 110.f, 170.f) * Grow, Turned});
+		}
+	}
 }
 
 bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCell& Cell, const bool (&Open)[4])
