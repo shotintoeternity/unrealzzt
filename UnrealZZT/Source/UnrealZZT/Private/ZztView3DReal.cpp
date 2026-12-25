@@ -779,9 +779,18 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 0.f), FVector(42.f, 42.f, 32.f), FRotator(0.f, Turn, 180.f));
 			return true;
 		case Zzt::Key:
-			// A ring standing on its edge, with a shaft below it.
-			Prop(ERealMesh::Torus, ERealFinish::Gold, C, Middle + FVector(0.f, 0.f, 42.f), FVector(42.f, 42.f, 11.f), FRotator(90.f, Turn, 0.f));
-			Prop(ERealMesh::Cylinder, ERealFinish::Gold, C, Middle, FVector(9.f, 9.f, 44.f), FRotator(0.f, Turn, 0.f));
+		{
+			// A key standing on its bit as the glyph stands: a thick ring on
+			// its edge, a shaft below it, and two teeth off the shaft, all
+			// facing south as the glyph faces out of the screen, so that it
+			// reads as the glyph from above and ahead.
+			const FRotator Along(0.f, 0.f, 0.f);
+			const FVector Out(1.f, 0.f, 0.f);
+			Prop(ERealMesh::Torus, ERealFinish::Gold, C, Middle + FVector(0.f, 0.f, 46.f), FVector(54.f, 54.f, 15.f), FRotator(90.f, 90.f, 0.f));
+			Prop(ERealMesh::Cylinder, ERealFinish::Gold, C, Middle, FVector(12.f, 12.f, 50.f), Along);
+			Prop(ERealMesh::Cube, ERealFinish::Gold, C, Middle + Out * 10.f + FVector(0.f, 0.f, 4.f), FVector(16.f, 6.f, 8.f), Along);
+			Prop(ERealMesh::Cube, ERealFinish::Gold, C, Middle + Out * 8.f + FVector(0.f, 0.f, 16.f), FVector(12.f, 6.f, 7.f), Along);
+		}
 			return true;
 		case Zzt::Ammo:
 		{
