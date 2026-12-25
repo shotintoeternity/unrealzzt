@@ -79,7 +79,7 @@ namespace
 		{TEXT("T_CobbleStone_Pebble_D"), TEXT("T_CobbleStone_Pebble_N"), 0.3f, 0.f, 0.85f, 0.f, 0.4f, 0.f}, // Cobbles: the open floor
 		{TEXT("T_Concrete_Tiles_D"), TEXT("T_Concrete_Tiles_N"), 0.3f, 0.7f, 0.6f, 0.f, 0.5f, 0.f}, // Tiles: coloured floors
 		{TEXT("T_Ground_Grass_D"), TEXT("T_Ground_Grass_N"), 0.3f, 0.8f, 0.9f, 0.f, 0.3f, 0.f}, // Grass: under forest, in its colour
-		{nullptr, TEXT("T_Water_N"), 0.35f, 1.f, 0.04f, 0.f, 1.f, 0.f}, // Water
+		{nullptr, TEXT("T_Water_N"), 0.15f, 1.f, 0.1f, 0.f, 1.f, 0.f}, // Water: broad ripples, glinting rather than mirroring
 		{TEXT("T_Wood_Pine_D"), TEXT("T_Wood_Pine_N"), 1.f, 0.6f, 0.6f, 0.f, 0.4f, 0.f}, // Wood: doors, fences
 		{TEXT("T_Metal_Steel_D"), TEXT("T_Metal_Steel_N"), 0.5f, 0.4f, 0.35f, 1.f, 0.5f, 0.f}, // Metal: ricochets
 		{nullptr, nullptr, 1.f, 1.f, 0.3f, 0.f, 0.5f, 3.f}, // Glow: passages
@@ -89,7 +89,7 @@ namespace
 	// In ERealFinish order, after Own.
 	const FSurfaceSpec Finishes[] = {
 		{nullptr, nullptr, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f}, // Own (unused)
-		{TEXT("T_Metal_Gold_D"), TEXT("T_Metal_Gold_N"), 1.f, 0.f, 0.3f, 1.f, 0.5f, 0.f}, // Brass: ammo
+		{TEXT("T_Metal_Gold_D"), TEXT("T_Metal_Gold_N"), 1.f, 0.f, 0.5f, 1.f, 0.5f, 0.f}, // Brass: ammo, satin so it reads as brass from above
 		{TEXT("T_Metal_Gold_D"), TEXT("T_Metal_Gold_N"), 1.f, 0.85f, 0.25f, 1.f, 0.5f, 0.f}, // Gold: keys, in their colour
 		{nullptr, nullptr, 1.f, 1.f, 0.05f, 0.f, 1.f, 0.4f}, // Crystal: gems
 		{nullptr, nullptr, 1.f, 1.f, 0.9f, 0.f, 0.3f, 0.f}, // Paper: scrolls
