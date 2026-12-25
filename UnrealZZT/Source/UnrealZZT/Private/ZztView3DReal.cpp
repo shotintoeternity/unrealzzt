@@ -760,16 +760,24 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			Prop(ERealMesh::Cylinder, ERealFinish::Gold, C, Middle, FVector(9.f, 9.f, 44.f), FRotator(0.f, Turn, 0.f));
 			return true;
 		case Zzt::Ammo:
-			for (int32 I = 0; I < 3; ++I)
+		{
+			// A box of cartridges in its colour, filling the square as the
+			// glyph does, with a two by three block of brass rounds in it.
+			const FRotator Box(0.f, FMath::GridSnap(Turn, 90.f), 0.f);
+			Prop(ERealMesh::Cube, ERealFinish::Paint, C, Middle, FVector(62.f, 46.f, 22.f), Box);
+			for (int32 I = 0; I < 6; ++I)
 			{
-				const FVector Offset = FRotator(0.f, Turn + I * 120.f, 0.f).RotateVector(FVector(14.f, 0.f, 0.f));
-				Prop(ERealMesh::Cylinder, ERealFinish::Brass, C, Middle + Offset, FVector(11.f, 11.f, 30.f));
+				const FVector Offset = Box.RotateVector(FVector((I % 3 - 1) * 17.f, (I / 3 - 0.5f) * 18.f, 0.f));
+				Prop(ERealMesh::Cylinder, ERealFinish::Brass, 14, Middle + Offset + FVector(0.f, 0.f, 18.f), FVector(11.f, 11.f, 16.f));
 			}
 			return true;
+		}
 		case Zzt::Torch:
-			Prop(ERealMesh::Cylinder, ERealFinish::Wood, C, Middle, FVector(9.f, 9.f, 60.f));
-			// A glowing coal at the top, so a torch reads from far off.
-			Prop(ERealMesh::Sphere, ERealFinish::Orb, 6, Middle + FVector(0.f, 0.f, 58.f), FVector(12.f, 12.f, 12.f));
+			// A stout handle with a wrapped head, and a glowing flame on it,
+			// so a torch reads from far off.
+			Prop(ERealMesh::Cylinder, ERealFinish::Wood, C, Middle, FVector(13.f, 13.f, 62.f));
+			Prop(ERealMesh::Cylinder, ERealFinish::Paper, 8, Middle + FVector(0.f, 0.f, 50.f), FVector(20.f, 20.f, 16.f));
+			Prop(ERealMesh::Sphere, ERealFinish::Orb, 6, Middle + FVector(0.f, 0.f, 62.f), FVector(22.f, 22.f, 26.f));
 			Light(Middle + FVector(0.f, 0.f, 75.f), FVector(1.f, 0.62f, 0.3f), 8.f, 550.f);
 			FireCells.Add(Y * Zzt::BoardWidth + X);
 			return true;
