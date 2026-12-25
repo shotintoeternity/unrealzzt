@@ -730,11 +730,33 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			RealFloor(ERealSurface::Cobbles, X, Y, White);
 		}
 		const uint8 C = S.Fg;
+		auto Person = [&](uint8 Color, ERealFinish Coat = ERealFinish::Paint)
+		{
+			// A person: legs, a body and arms in the given colour, a
+			// pale head with eyes, facing south as a face on the screen
+			// looks out of it.
+			const FRotator Front(0.f, 90.f, 0.f);
+			const FVector Fwd = Front.RotateVector(FVector(1.f, 0.f, 0.f));
+			const FVector Across = Front.RotateVector(FVector(0.f, 1.f, 0.f));
+			for (const float Sign : {-1.f, 1.f})
+			{
+				Prop(ERealMesh::Capsule, Coat, Color, Middle + Across * (8.f * Sign), FVector(12.f, 12.f, 50.f), Front);
+				Prop(ERealMesh::Capsule, Coat, Color, Middle + Across * (21.f * Sign) + FVector(0.f, 0.f, 44.f), FVector(9.f, 9.f, 40.f),
+					FRotator(0.f, 90.f, 8.f * Sign));
+			}
+			Prop(ERealMesh::Capsule, Coat, Color, Middle + FVector(0.f, 0.f, 42.f), FVector(32.f, 22.f, 46.f), Front);
+			Prop(ERealMesh::Capsule, Coat, Color, Middle + FVector(0.f, 0.f, 78.f), FVector(40.f, 16.f, 10.f), Front);
+			Prop(ERealMesh::Sphere, ERealFinish::Paper, 0, Middle + FVector(0.f, 0.f, 86.f), FVector(22.f, 22.f, 25.f));
+			for (const float Sign : {-1.f, 1.f})
+			{
+				Prop(ERealMesh::Sphere, ERealFinish::Iron, 0, Middle + Fwd * 9.5f + Across * (4.5f * Sign) + FVector(0.f, 0.f, 99.f), FVector(4.f, 4.f, 4.f));
+			}
+		};
 		switch (Cell.Element)
 		{
 		case Zzt::Player:
 		{
-			// A game piece in the player's colour (the roster's, or the
+			// A player in their colour (the roster's, or the
 			// smiley's background), hidden from its own first-person eyes.
 			if (X == HiddenX && Y == HiddenY)
 			{
@@ -745,8 +767,10 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			{
 				Piece = NearestEga(*Chosen);
 			}
-			Prop(ERealMesh::Cone, ERealFinish::Gloss, Piece, Middle, FVector(48.f, 48.f, 62.f));
-			Prop(ERealMesh::Sphere, ERealFinish::Gloss, Piece, Middle + FVector(0.f, 0.f, 56.f), FVector(32.f, 32.f, 32.f));
+			// A person in that colour, as every face on the board is, standing
+			// in a faint ring of it that marks a player.
+			Person(Piece, ERealFinish::Gloss);
+			Prop(ERealMesh::Torus, ERealFinish::Orb, Piece, Middle, FVector(70.f, 70.f, 4.f));
 			return true;
 		}
 		case Zzt::Gem:
@@ -1047,25 +1071,7 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			case 0x0C:
 			case 0xEA:
 			{
-				// A person: legs, a body and arms in the object's colour, a
-				// pale head with eyes, facing south as a face on the screen
-				// looks out of it.
-				const FRotator Front(0.f, 90.f, 0.f);
-				const FVector Fwd = Front.RotateVector(FVector(1.f, 0.f, 0.f));
-				const FVector Across = Front.RotateVector(FVector(0.f, 1.f, 0.f));
-				for (const float Sign : {-1.f, 1.f})
-				{
-					Prop(ERealMesh::Capsule, ERealFinish::Paint, C, Middle + Across * (8.f * Sign), FVector(12.f, 12.f, 50.f), Front);
-					Prop(ERealMesh::Capsule, ERealFinish::Paint, C, Middle + Across * (21.f * Sign) + FVector(0.f, 0.f, 44.f), FVector(9.f, 9.f, 40.f),
-						FRotator(0.f, 90.f, 8.f * Sign));
-				}
-				Prop(ERealMesh::Capsule, ERealFinish::Paint, C, Middle + FVector(0.f, 0.f, 42.f), FVector(32.f, 22.f, 46.f), Front);
-				Prop(ERealMesh::Capsule, ERealFinish::Paint, C, Middle + FVector(0.f, 0.f, 78.f), FVector(40.f, 16.f, 10.f), Front);
-				Prop(ERealMesh::Sphere, ERealFinish::Paper, 0, Middle + FVector(0.f, 0.f, 86.f), FVector(22.f, 22.f, 25.f));
-				for (const float Sign : {-1.f, 1.f})
-				{
-					Prop(ERealMesh::Sphere, ERealFinish::Iron, 0, Middle + Fwd * 9.5f + Across * (4.5f * Sign) + FVector(0.f, 0.f, 99.f), FVector(4.f, 4.f, 4.f));
-				}
+				Person(C);
 				return true;
 			}
 			case 0x05:
