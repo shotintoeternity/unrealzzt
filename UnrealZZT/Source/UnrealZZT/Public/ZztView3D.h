@@ -234,6 +234,8 @@ private:
 	// Each transporter's last known way, by square: two of the frames it
 	// cycles through are the same either way along its axis.
 	TMap<int32, float> TransporterYaw;
+	// The forest's colour on a board mostly out in the woods, else 0.
+	uint8 RealWoods = 0;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> RealBaseMaterial;

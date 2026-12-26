@@ -558,6 +558,26 @@ void AZztView3D::Build()
 		LightSpots.Reset();
 		FireCells.Reset();
 		LitBombs.Reset();
+		// A board a tenth forest or more is out in the woods: its open
+		// ground is the forest's floor rather than paving.
+		int32 Woods[16] = {};
+		int32 WoodsTotal = 0;
+		for (const FZztCellShape& Shape : Shapes)
+		{
+			if (Shape.Kind == EZztCellKind::Forest)
+			{
+				++Woods[Shape.Bg != 0 ? Shape.Bg : Shape.Fg];
+				++WoodsTotal;
+			}
+		}
+		RealWoods = 0;
+		if (WoodsTotal * 10 >= Shapes.Num())
+		{
+			for (int32 I = 1; I < 16; ++I)
+			{
+				RealWoods = Woods[I] > Woods[RealWoods] ? I : RealWoods;
+			}
+		}
 		RealSurroundings();
 	}
 	// The floor is plain, without the dot zztmmo's view draws on it.

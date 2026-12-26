@@ -601,7 +601,7 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			RealFloor(ERealSurface::Tiles, X, Y, Tint(Best));
 			return;
 		}
-		RealFloor(ERealSurface::Cobbles, X, Y, White);
+		RealFloor(RealWoods != 0 ? ERealSurface::Grass : ERealSurface::Cobbles, X, Y, RealWoods != 0 ? Tint(RealWoods) * 0.35f : White);
 	};
 	// A wall drawn thin: stone in the cell's colour, a post in the middle of
 	// the square and an arm toward each side the Lines bits name (1 north,
@@ -709,6 +709,11 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 	switch (S.Kind)
 	{
 	case EZztCellKind::Empty:
+		if (RealWoods != 0)
+		{
+			RealFloor(ERealSurface::Grass, X, Y, Tint(RealWoods) * 0.35f);
+			return true;
+		}
 		RealFloor(ERealSurface::Cobbles, X, Y, White);
 		return true;
 	case EZztCellKind::Floor:
