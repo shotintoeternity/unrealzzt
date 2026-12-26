@@ -526,6 +526,35 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 	{
 		Props.Add({Mesh, Finish, Color, Base, Size, Rotation});
 	};
+	// A glyph in relief on a south face at Front (the face's offset south of
+	// the square's middle), its bottom row at Bottom: one block per run of lit
+	// pixels in a row, painted Color.
+	constexpr float GlyphPixel = 10.f;
+	constexpr float GlyphPixelRise = 8.f;
+	constexpr float GlyphRelief = 6.f;
+	auto Carve = [&](uint8 Glyph, uint8 Color, float Bottom, float Front)
+	{
+		for (int32 Row = 0; Row < ZztFont::GlyphHeight; ++Row)
+		{
+			int32 Run = -1;
+			for (int32 Col = 0; Col <= ZztFont::GlyphWidth; ++Col)
+			{
+				const bool bLit = Col < ZztFont::GlyphWidth && ZztFont::IsLit(Glyph, Col, Row);
+				if (bLit && Run < 0)
+				{
+					Run = Col;
+				}
+				else if (!bLit && Run >= 0)
+				{
+					const float Across = ((Run + Col) * 0.5f - ZztFont::GlyphWidth * 0.5f) * GlyphPixel;
+					const float Up = Bottom + (ZztFont::GlyphHeight - 1 - Row) * GlyphPixelRise;
+					Prop(ERealMesh::Cube, ERealFinish::Paint, Color, Middle + FVector(Across, Front + GlyphRelief * 0.5f, Up),
+						FVector((Col - Run) * GlyphPixel, GlyphRelief, GlyphPixelRise));
+					Run = -1;
+				}
+			}
+		}
+	};
 	// What a thing stands on: its own background where it has one and the
 	// caller allows it, else the coloured floor round it where most of its
 	// neighbours are one colour of floor, as ZZT shows a thing on coloured
@@ -796,6 +825,7 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 	}
 	case EZztCellKind::Sprite:
 	{
+		const bool bLettering = Cell.Element >= Zzt::TextBlue && Cell.Element <= Zzt::TextWhite;
 		// A shark only swims in water, so water is what it is in.
 		if (Cell.Element == Zzt::Shark)
 		{
@@ -803,9 +833,27 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		}
 		else
 		{
-			Ground(Cell.Element != Zzt::Player);
+			Ground(Cell.Element != Zzt::Player && !bLettering);
 		}
 		const uint8 C = S.Fg;
+		if (bLettering)
+		{
+			// A square of a sign: a section of a board painted in the text's
+			// background, the full width of the square so that a row of them
+			// joins into one signboard, with its letter raised on the side
+			// facing south, as the screen is read, and plain behind.
+			constexpr float Thickness = 6.f;
+			constexpr float BoardHeight = 124.f;
+			constexpr float Foot = 40.f;
+			Prop(ERealMesh::Cube, ERealFinish::Paint, S.Bg, Middle + FVector(0.f, 0.f, Foot), FVector(100.f, Thickness, BoardHeight));
+			for (const float Sign : {-1.f, 1.f})
+			{
+				// Two posts a square, evenly spaced along a row of them.
+				Prop(ERealMesh::Cube, ERealFinish::Wood, 6, Middle + FVector(25.f * Sign, -Thickness, 0.f), FVector(6.f, 6.f, Foot + BoardHeight));
+			}
+			Carve(Cell.Ch, C, Foot + (BoardHeight - ZztFont::GlyphHeight * GlyphPixelRise) * 0.5f, Thickness * 0.5f);
+			return true;
+		}
 		auto Person = [&](uint8 Color, ERealFinish Coat = ERealFinish::Paint)
 		{
 			// A person: legs, a body and arms in the given colour, a
@@ -1273,36 +1321,14 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 				// standing out from its face in the object's colour, one block
 				// per run of a row. It is a thing in the world, lit and shadowed,
 				// and from above and ahead it shows the glyph exactly.
-				constexpr float Pixel = 10.f;
-				constexpr float PixelRise = 8.f;
 				constexpr float PlinthHeight = 10.f;
 				constexpr float Margin = 4.f;
 				constexpr float Thickness = 8.f;
-				constexpr float Relief = 6.f;
-				const float TabletHeight = ZztFont::GlyphHeight * PixelRise + Margin * 2.f;
-				Prop(ERealMesh::Cube, ERealFinish::Iron, 8, Middle, FVector(ZztFont::GlyphWidth * Pixel + 14.f, 32.f, PlinthHeight));
+				const float TabletHeight = ZztFont::GlyphHeight * GlyphPixelRise + Margin * 2.f;
+				Prop(ERealMesh::Cube, ERealFinish::Iron, 8, Middle, FVector(ZztFont::GlyphWidth * GlyphPixel + 14.f, 32.f, PlinthHeight));
 				Prop(ERealMesh::Cube, ERealFinish::Iron, 0, Middle + FVector(0.f, 0.f, PlinthHeight),
-					FVector(ZztFont::GlyphWidth * Pixel + Margin, Thickness, TabletHeight));
-				for (int32 Row = 0; Row < ZztFont::GlyphHeight; ++Row)
-				{
-					int32 Run = -1;
-					for (int32 Col = 0; Col <= ZztFont::GlyphWidth; ++Col)
-					{
-						const bool bLit = Col < ZztFont::GlyphWidth && ZztFont::IsLit(Cell.Ch, Col, Row);
-						if (bLit && Run < 0)
-						{
-							Run = Col;
-						}
-						else if (!bLit && Run >= 0)
-						{
-							const float Across = ((Run + Col) * 0.5f - ZztFont::GlyphWidth * 0.5f) * Pixel;
-							const float Up = PlinthHeight + Margin + (ZztFont::GlyphHeight - 1 - Row) * PixelRise;
-							Prop(ERealMesh::Cube, ERealFinish::Paint, C, Middle + FVector(Across, (Thickness + Relief) * 0.5f, Up),
-								FVector((Col - Run) * Pixel, Relief, PixelRise));
-							Run = -1;
-						}
-					}
-				}
+					FVector(ZztFont::GlyphWidth * GlyphPixel + Margin, Thickness, TabletHeight));
+				Carve(Cell.Ch, C, PlinthHeight + Margin, Thickness * 0.5f);
 				return true;
 			}
 			}
