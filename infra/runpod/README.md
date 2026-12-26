@@ -17,7 +17,7 @@ editor is used through a GPU-accelerated desktop in the browser.
 
 ## What the template needs on these hosts
 
-Found on the first pod (`00slw5qm8dnzub`, RTX 4090, EU-RO-1):
+Found on the first pod (RTX 4090, EU-RO-1):
 
 - The image's `/etc/entrypoint.sh` stops at `chown /home/user`: the
   persistent volume is a network filesystem that refuses ownership changes.
