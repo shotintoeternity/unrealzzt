@@ -626,12 +626,13 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		return true;
 	case Zzt::Transporter:
 	{
-		// A glowing pad with an arrow on it, pointing the way it sends you.
+		// A pad in its colour, lit by it, with an arrow on it pointing the way
+		// it sends you.
 		// Its frames tell the way: ( < west, ) > east, ^ ~ north, v _ south;
 		// the bar each axis shares keeps the way last seen there.
 		Ground(true);
 		Prop(ERealMesh::Cylinder, ERealFinish::Iron, 8, Middle, FVector(86.f, 86.f, 10.f));
-		Prop(ERealMesh::Cylinder, ERealFinish::Orb, S.Fg, Middle + FVector(0.f, 0.f, 10.f), FVector(70.f, 70.f, 3.f));
+		Prop(ERealMesh::Cylinder, ERealFinish::Gloss, S.Fg, Middle + FVector(0.f, 0.f, 10.f), FVector(70.f, 70.f, 3.f));
 		const int32 Square = Y * Zzt::BoardWidth + X;
 		float Yaw = -1.f;
 		switch (Cell.Ch)
@@ -654,9 +655,9 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		{
 			Yaw = Cell.Ch == '-' ? 270.f : 0.f;
 		}
-		// The arrow is dark iron lying on the glowing pad, so it reads against
+		// The arrow is dark iron lying on the pad, so it reads against
 		// it from above as the glyph's point does.
-		Prop(ERealMesh::Pyramid, ERealFinish::Iron, 0, Middle + FVector(0.f, 0.f, 13.f), FVector(18.f, 46.f, 60.f), FRotator(-90.f, Yaw, 0.f));
+		Prop(ERealMesh::Pyramid, ERealFinish::Iron, 0, Middle + FVector(0.f, 0.f, 13.f), FVector(22.f, 64.f, 76.f), FRotator(-90.f, Yaw, 0.f));
 		Light(Middle + FVector(0.f, 0.f, 40.f), Fg, 3.f, 250.f);
 		return true;
 	}
@@ -849,8 +850,8 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		}
 		case Zzt::Gem:
 			// A crystal: two pyramids base to base.
-			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 32.f), FVector(42.f, 42.f, 32.f), FRotator(0.f, Turn, 0.f));
-			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 0.f), FVector(42.f, 42.f, 32.f), FRotator(0.f, Turn, 180.f));
+			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 40.f), FVector(54.f, 54.f, 40.f), FRotator(0.f, Turn, 0.f));
+			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 0.f), FVector(54.f, 54.f, 40.f), FRotator(0.f, Turn, 180.f));
 			return true;
 		case Zzt::Key:
 		{
@@ -1191,9 +1192,11 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			case 0x07:
 			case 0xF9:
 			case 0xFA:
+			case 'o':
+			case 'O':
 			{
 				// A ball, or a pebble for the small dots.
-				const float Size = Cell.Ch == 0x07 ? 40.f : 18.f;
+				const float Size = Cell.Ch == 'O' ? 50.f : Cell.Ch == 0x07 ? 40.f : Cell.Ch == 'o' ? 32.f : 18.f;
 				Prop(ERealMesh::Sphere, ERealFinish::Gloss, C, Middle, FVector(Size, Size, Size));
 				return true;
 			}
@@ -1222,6 +1225,23 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 				Prop(ERealMesh::Pyramid, ERealFinish::Paint, C, Middle + FVector(0.f, 0.f, 12.f), FVector(50.f, 50.f, 70.f), FRotator(-90.f, Yaw, 0.f));
 				return true;
 			}
+			case 0x16:
+				// A bench: a thick plank on two blocks, the bar of the glyph.
+				Prop(ERealMesh::Cube, ERealFinish::Wood, C, Middle + FVector(0.f, 0.f, 34.f), FVector(90.f, 34.f, 10.f));
+				for (const float Sign : {-1.f, 1.f})
+				{
+					Prop(ERealMesh::Cube, ERealFinish::Wood, C, Middle + FVector(36.f * Sign, 0.f, 0.f), FVector(12.f, 30.f, 34.f));
+				}
+				return true;
+			case 0xF0:
+				// An iron grate set in the floor: three bars in a frame, as
+				// the glyph's three strokes show from above.
+				Prop(ERealMesh::Cube, ERealFinish::Iron, 8, Middle, FVector(84.f, 84.f * TileDepth * 0.6f, 4.f));
+				for (const float Row : {-1.f, 0.f, 1.f})
+				{
+					Prop(ERealMesh::Cube, ERealFinish::Iron, C, Middle + FVector(0.f, Row * 28.f, 4.f), FVector(76.f, 12.f, 6.f));
+				}
+				return true;
 			case 0x7F:
 				// A little house: walls and a pitched roof.
 				Prop(ERealMesh::Cube, ERealFinish::Paint, C, Middle, FVector(70.f, 70.f, 50.f));
