@@ -52,6 +52,38 @@ The ZZT browser client is at the pod's proxy URL for port 8081.
 Stopping the pod keeps the volume (billed while stopped), but a stopped pod
 resumes only on its own machine, which may have no free GPU then.
 
+## Stopping and starting again
+
+Only `/home/user` (the network volume) survives a stop. The container disk
+is wiped, and with it the engine in `/opt/UE_5.5`, the working copy in
+`/local`, the Xvfb entrypoint, and anything installed with apt.
+
+Before stopping:
+
+1. `bash ~/tonetwork.sh` (copy of `infra/runpod/tonetwork.sh`). It copies
+   `/local/unrealzzt`, `/local/Epic` and `/local/package` back to the volume
+   and puts the volume copies back at `~/work/unrealzzt` and
+   `~/.config/Epic`. Wait for `safe to stop`.
+2. Stop the pod (not terminate: terminating deletes the volume).
+
+After starting:
+
+1. Check the GPU first: `nvidia-smi`. A pod resumed on a machine whose GPU
+   is taken comes up without one; stop it and try again later.
+2. `bash ~/work/unrealzzt/infra/runpod/boot.sh > ~/work/boot.log 2>&1`
+   (detached; it takes several minutes). It puts the Xvfb desktop back,
+   starts the ZZT server on 127.0.0.1:8083 behind the relay on 8081, and
+   unpacks the engine zip from `~/Downloads` into `/opt/UE_5.5`. Wait for
+   `BOOT DONE` in the log.
+3. `bash ~/tolocal.sh > ~/work/tolocal.log 2>&1` to move the project and the
+   engine's caches onto the local disk again. Wait for `LOCAL`.
+4. Build and play as before: `~/build.sh quick` packages into
+   `/local/package` in about three minutes. The first editor open or full
+   build after a start recompiles shaders.
+5. Worlds the server serves live in `~/work/zzt-server/` (the test world
+   `SHOWCASE.ZZT` included); restart the server after replacing one, since
+   it caches loaded worlds.
+
 ## Sound
 
 The remote desktop carries no audio. The game plays through SDL into the
