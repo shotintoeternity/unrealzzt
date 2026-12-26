@@ -10,6 +10,7 @@
 // been imported (infra/runpod/free-assets.sh); without them the Starter art
 // stands in.
 #include "ZztView3D.h"
+#include "ZztFont.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -1267,7 +1268,42 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 					LineWall(Box.Lines, Box.bDouble, ZztClassify::WallHeight);
 					return true;
 				}
-				return false;
+				// Any other glyph is carved: a dark stone tablet on a plinth,
+				// facing south as the screen does, with the glyph's lit pixels
+				// standing out from its face in the object's colour, one block
+				// per run of a row. It is a thing in the world, lit and shadowed,
+				// and from above and ahead it shows the glyph exactly.
+				constexpr float Pixel = 10.f;
+				constexpr float PixelRise = 8.f;
+				constexpr float PlinthHeight = 10.f;
+				constexpr float Margin = 4.f;
+				constexpr float Thickness = 8.f;
+				constexpr float Relief = 6.f;
+				const float TabletHeight = ZztFont::GlyphHeight * PixelRise + Margin * 2.f;
+				Prop(ERealMesh::Cube, ERealFinish::Iron, 8, Middle, FVector(ZztFont::GlyphWidth * Pixel + 14.f, 32.f, PlinthHeight));
+				Prop(ERealMesh::Cube, ERealFinish::Iron, 0, Middle + FVector(0.f, 0.f, PlinthHeight),
+					FVector(ZztFont::GlyphWidth * Pixel + Margin, Thickness, TabletHeight));
+				for (int32 Row = 0; Row < ZztFont::GlyphHeight; ++Row)
+				{
+					int32 Run = -1;
+					for (int32 Col = 0; Col <= ZztFont::GlyphWidth; ++Col)
+					{
+						const bool bLit = Col < ZztFont::GlyphWidth && ZztFont::IsLit(Cell.Ch, Col, Row);
+						if (bLit && Run < 0)
+						{
+							Run = Col;
+						}
+						else if (!bLit && Run >= 0)
+						{
+							const float Across = ((Run + Col) * 0.5f - ZztFont::GlyphWidth * 0.5f) * Pixel;
+							const float Up = PlinthHeight + Margin + (ZztFont::GlyphHeight - 1 - Row) * PixelRise;
+							Prop(ERealMesh::Cube, ERealFinish::Paint, C, Middle + FVector(Across, (Thickness + Relief) * 0.5f, Up),
+								FVector((Col - Run) * Pixel, Relief, PixelRise));
+							Run = -1;
+						}
+					}
+				}
+				return true;
 			}
 			}
 		}
