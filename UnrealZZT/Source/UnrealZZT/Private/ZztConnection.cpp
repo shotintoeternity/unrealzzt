@@ -95,6 +95,7 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 	}
 	PendingWorld = World;
 	bEditorSocket = false;
+	bVersionChecked = false;
 
 	FWebSocketsModule& Module = FModuleManager::LoadModuleChecked<FWebSocketsModule>(TEXT("WebSockets"));
 	Socket = Module.CreateWebSocket(Url, TEXT(""));
@@ -203,6 +204,16 @@ void UZztConnection::HandleMessage(const FString& Message)
 	if (!ZztProtocol::ParseFrame(Message, Frame, Type))
 	{
 		return;
+	}
+	// Said once a connection, on the snapshot a join is answered with.
+	if (Frame.bSnapshot && !bVersionChecked)
+	{
+		bVersionChecked = true;
+		const FString Warning = ZztProtocol::VersionWarning(Frame.Protocol);
+		if (!Warning.IsEmpty())
+		{
+			OnStatus.Broadcast(Warning);
+		}
 	}
 	if (Frame.bHasYou)
 	{

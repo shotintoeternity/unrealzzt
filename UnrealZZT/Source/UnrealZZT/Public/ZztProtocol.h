@@ -5,6 +5,10 @@
 
 namespace Zzt
 {
+	// The protocol version this client was written for (zztmmo protocol.go
+	// ProtocolVersion).
+	constexpr int32 ProtocolVersion = 1;
+
 	// The board area of the text screen.
 	constexpr int32 BoardWidth = 60;
 	constexpr int32 BoardHeight = 25;
@@ -173,6 +177,9 @@ struct FZztFrame
 	// The board's own darkness, which a snapshot carries for a client that
 	// asked for the semantic fields. Diffs leave it as it was.
 	bool bDark = false;
+	// The server's protocol version, on a snapshot. 0 from a server too old
+	// to say.
+	int32 Protocol = 0;
 	int32 BoardId = 0;
 	int32 Tick = 0;
 
@@ -220,6 +227,10 @@ namespace ZztProtocol
 	// message is one this client reads: board state (snapshot, boardChange,
 	// diff), or a lone UI event ("event", with bBoardState false).
 	bool ParseFrame(const FString& Json, FZztFrame& Out, FString& OutType);
+
+	// What to tell the player about the server's protocol version, or empty
+	// when it is the one this client was written for.
+	FString VersionWarning(int32 ServerVersion);
 
 	// The first message on the socket. Asks for the semantic fields.
 	// Color is "#rrggbb" or empty for the vanilla player (omitted, as

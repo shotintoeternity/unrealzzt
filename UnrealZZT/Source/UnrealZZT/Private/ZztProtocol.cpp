@@ -173,6 +173,7 @@ namespace
 	void ParseSnapshot(const TSharedPtr<FJsonObject>& Obj, FZztFrame& Out)
 	{
 		Out.bSnapshot = true;
+		Out.Protocol = static_cast<int32>(Num(Obj, TEXT("protocol")));
 		Out.BoardId = static_cast<int32>(Num(Obj, TEXT("boardId")));
 		Out.Tick = static_cast<int32>(Num(Obj, TEXT("tick")));
 		const TSharedPtr<FJsonObject>* You = nullptr;
@@ -321,6 +322,19 @@ bool ZztProtocol::ParseFrame(const FString& Json, FZztFrame& Out, FString& OutTy
 		return false;
 	}
 	return false;
+}
+
+FString ZztProtocol::VersionWarning(int32 ServerVersion)
+{
+	if (ServerVersion == Zzt::ProtocolVersion)
+	{
+		return FString();
+	}
+	if (ServerVersion < Zzt::ProtocolVersion)
+	{
+		return FString::Printf(TEXT("this server is older than the game (protocol %d, the game needs %d); some things may not show"), ServerVersion, Zzt::ProtocolVersion);
+	}
+	return FString::Printf(TEXT("this server is newer than the game (protocol %d, the game knows %d); look for an update"), ServerVersion, Zzt::ProtocolVersion);
 }
 
 FString ZztProtocol::JoinMessage(const FString& Name, const FString& Color)

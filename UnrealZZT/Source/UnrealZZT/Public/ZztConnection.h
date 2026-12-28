@@ -108,6 +108,7 @@ private:
 	FString PendingWorld;
 	FString PendingToken;
 	bool bEditorSocket = false;
+	bool bVersionChecked = false; // this connection's server version has been compared
 	int64 PlayerId = 0;
 	int32 MyStatId = -1;
 	int32 MyX = 0;

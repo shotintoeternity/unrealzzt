@@ -18,6 +18,17 @@ change the game except input.
   that sends no `Origin` header is accepted: `tools/probe_server.py` joins
   that way against a server built from `c222957`.
 
+## Version and contract
+
+A snapshot sent to a client that asked for the semantic fields carries
+`protocol`, the server's `ProtocolVersion`. It goes up when a change would
+break a client. This client compares it with `Zzt::ProtocolVersion` on joining
+and says so when they differ; a server that sends none is older than both.
+
+The full list of names is zztmmo's `fixtures/protocol/contract.json`, copied to
+`UnrealZZT/Tests/Contract` with sample frames. `PARITY.md` says which of them
+this client has, and `tools/parity.py check` holds the two together.
+
 ## Timing
 
 One simulation tick every 110 ms, about 9.1 per second
@@ -96,6 +107,10 @@ stat identity, or absent for a tile without a stat (a boulder).
 | `shoot` | a projectile was placed; `from` is the shooter | `BoardShoot` (GAME.PAS:1246) |
 | `destroy` | a tile or creature was destroyed at `x,y` (never a player) | `BoardDamageTile` (GAME.PAS:1211) |
 | `explode` | a bomb went off at `x,y` | `ElementBombTick` (ELEMENTS.PAS:555) |
+
+An event is sent when the square it ended on is in plain sight, an empty one
+included. Servers without `protocol` in their snapshots left out events ending
+on an empty square, such as most broken walls.
 
 A push or transport that moves a stat also sends that stat's `move`. Use the
 push or transport for the animation style and the move for the destination.
