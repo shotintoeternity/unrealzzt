@@ -3,7 +3,7 @@ zwd 1
 world "SHOWCASE"
 
 board "Showcase"
-  start player at 30,14
+  start player at 30,13
   max-shots 255
   dark false
   reenter false
@@ -19,11 +19,11 @@ board "Showcase"
   #..........................................................#
   #........................ABCDEFAG..........................#
   #..........................................................#
-  #.............HIJKLMNOIPQRSTMUOSKRJTVKRMUOWTRXM............#
   #..........................................................#
-  #..........................................................#
+  #............................H.............................#
   #..........................................................#
   #............................@.............................#
+  #..........................................................#
   #..........................................................#
   #..........................................................#
   #..........................................................#
@@ -47,25 +47,933 @@ board "Showcase"
     E = Text-White color 0x43
     F = Text-White color 0x41
     G = Text-White color 0x45
-    H = Text-Yellow color 0x42
-    I = Text-Yellow color 0x6F
-    J = Text-Yellow color 0x61
-    K = Text-Yellow color 0x72
-    L = Text-Yellow color 0x64
-    M = Text-Yellow color 0x73
-    N = Text-Yellow color 0x3A
-    O = Text-Yellow color 0x20
-    P = Text-Yellow color 0x62
-    Q = Text-Yellow color 0x6A
-    R = Text-Yellow color 0x65
-    S = Text-Yellow color 0x63
-    T = Text-Yellow color 0x74
-    U = Text-Yellow color 0x2C
-    V = Text-Yellow color 0x75
-    W = Text-Yellow color 0x69
-    X = Text-Yellow color 0x6D
+    H = Passage color 0x1F
   end
   stats
+    stat at 30,11 element Passage cycle 0 p3 board "Gallery" under Empty color 0x00
+  end
+end
+
+board "Gallery"
+  start player at 30,24
+  max-shots 255
+  dark false
+  reenter false
+  time-limit 0
+  exits north none south none west none east none
+  grid
+  ############################################################
+  #......................................ABCDEFG.............#
+  #..........................................................#
+  #I.H..H..I..J..K..L..M..N..O..P..J..L..N..Q..R..S..M..K..J.#
+  #..........................................................#
+  #.................ccc......................................#
+  #I.T..U..V..W..X..cdc..Y...Z...a...b...efffff..............#
+  #.................ccc......................................#
+  #..........................................................#
+  #I.g..h..i..j..k..l..m..n..o..p..q..r..s..t..u..v..w..w....#
+  #.......................................................#..#
+  #..........................................................#
+  #I.x..y..z..0..1..2..3..4..5..6..6..6..6..7..8..9.!..#.....#
+  #.......................................................!..#
+  #..........................................................#
+  #I.$$$.ccc.%%%.&&&.***.+++.,,,.---.///.:::.;;;.<<<.===.###.#
+  #..$$$.ccc.%%%.&&&.***.+++.,,,.---.///.:::.;;;.<<<.===.###.#
+  #..........................................................#
+  #I.J..M..L..N..K..I..O..P..J..M..L..N..K..I..O..P..J..M..L.#
+  #..........................................................#
+  #I.N..K..I..O..P..J..M..L..N..K..I..O..P..J..M..L..N..K..I.#
+  #..........................................................#
+  #I.O..P..J..M..L..N..K..I..O..P..J..M..L..N..K..I..O..P..J.#
+  #............................@.............................#
+  ############################################################
+  end
+  legend
+    . = Empty color 0x00
+    # = Solid color 0x07
+    @ = Player color 0x1F under Empty color 0x00
+    A = Text-Blue color 0x53
+    B = Text-Green color 0x49
+    C = Text-Cyan color 0x47
+    D = Text-Red color 0x4E
+    E = Text-Purple color 0x49
+    F = Text-Yellow color 0x4E
+    G = Text-White color 0x47
+    H = Object color 0x1F
+    I = Object color 0x0F
+    J = Object color 0x0E
+    K = Object color 0x0D
+    L = Object color 0x0C
+    M = Object color 0x0B
+    N = Object color 0x0A
+    O = Object color 0x09
+    P = Object color 0x06
+    Q = Object color 0x4F
+    R = Object color 0x2F
+    S = Object color 0x5E
+    T = Lion color 0x0C
+    U = Tiger color 0x0B
+    V = Bear color 0x06
+    W = Ruffian color 0x0D
+    X = Slime color 0x0A
+    Y = Spinning gun color 0x0E
+    Z = Pusher color 0x0F
+    a = Star color 0x0F
+    b = Bullet color 0x0F
+    c = Water color 0xF9
+    d = Shark color 0x07
+    e = Head color 0x09
+    f = Segment color 0x09
+    g = Ammo color 0x03
+    h = Torch color 0x06
+    i = Gem color 0x09
+    j = Gem color 0x0A
+    k = Gem color 0x0B
+    l = Gem color 0x0C
+    m = Gem color 0x0D
+    n = Key color 0x09
+    o = Key color 0x0A
+    p = Key color 0x0B
+    q = Key color 0x0C
+    r = Key color 0x0D
+    s = Key color 0x0E
+    t = Key color 0x0F
+    u = Energizer color 0x05
+    v = Scroll color 0x0F
+    w = Bomb color 0x0E
+    x = Door color blue
+    y = Door color green
+    z = Door color cyan
+    0 = Door color red
+    1 = Door color purple
+    2 = Door color yellow
+    3 = Door color white
+    4 = Passage color 0x5F
+    5 = Duplicator color 0x0F
+    6 = Transporter color 0x0B
+    7 = Clockwise color 0x0F
+    8 = Counter color 0x0F
+    9 = Ricochet color 0x0A
+    ! = Blink wall color 0x0E
+    $ = Forest color 0x20
+    % = Solid color 0x0E
+    & = Normal color 0x0A
+    * = Breakable color 0x0B
+    + = Boulder color 0x06
+    , = Slider (NS) color 0x0F
+    - = Slider (EW) color 0x0F
+    / = Fake color 0x0D
+    : = Invisible color 0x0C
+    ; = Line color 0x07
+    < = Text-Blue color 0x20
+    = = Text-Red color 0x20
+  end
+  stats
+    stat at 4,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, white on blue
+#end
+:touch
+Smiley, white on blue
+#end
+    end
+    stat at 7,4 element Object cycle 3 p1 cp437:0x01 under Empty color 0x00
+    oop
+@Hollow smiley, white on blue
+#end
+:touch
+Hollow smiley, white on blue
+#end
+    end
+    stat at 10,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, white
+#end
+:touch
+Smiley, white
+#end
+    end
+    stat at 13,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, yellow
+#end
+:touch
+Smiley, yellow
+#end
+    end
+    stat at 16,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, purple
+#end
+:touch
+Smiley, purple
+#end
+    end
+    stat at 19,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, red
+#end
+:touch
+Smiley, red
+#end
+    end
+    stat at 22,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, cyan
+#end
+:touch
+Smiley, cyan
+#end
+    end
+    stat at 25,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, green
+#end
+:touch
+Smiley, green
+#end
+    end
+    stat at 28,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, blue
+#end
+:touch
+Smiley, blue
+#end
+    end
+    stat at 31,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, brown
+#end
+:touch
+Smiley, brown
+#end
+    end
+    stat at 34,4 element Object cycle 3 p1 cp437:0x01 under Empty color 0x00
+    oop
+@Hollow smiley, yellow
+#end
+:touch
+Hollow smiley, yellow
+#end
+    end
+    stat at 37,4 element Object cycle 3 p1 cp437:0x01 under Empty color 0x00
+    oop
+@Hollow smiley, red
+#end
+:touch
+Hollow smiley, red
+#end
+    end
+    stat at 40,4 element Object cycle 3 p1 cp437:0x01 under Empty color 0x00
+    oop
+@Hollow smiley, green
+#end
+:touch
+Hollow smiley, green
+#end
+    end
+    stat at 43,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, white on red
+#end
+:touch
+Smiley, white on red
+#end
+    end
+    stat at 46,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, white on green
+#end
+:touch
+Smiley, white on green
+#end
+    end
+    stat at 49,4 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley, yellow on purple
+#end
+:touch
+Smiley, yellow on purple
+#end
+    end
+    stat at 52,4 element Object cycle 3 p1 cp437:0x0B under Empty color 0x00
+    oop
+@Male sign
+#end
+:touch
+Male sign
+#end
+    end
+    stat at 55,4 element Object cycle 3 p1 cp437:0x0C under Empty color 0x00
+    oop
+@Female sign
+#end
+:touch
+Female sign
+#end
+    end
+    stat at 58,4 element Object cycle 3 p1 cp437:0xEA under Empty color 0x00
+    oop
+@Omega figure
+#end
+:touch
+Omega figure
+#end
+    end
+    stat at 2,4 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
+    oop
+@Characters
+#end
+:touch
+$Characters
+West to east:
+Smileys of char 1 and char 2,
+then male, female and omega figures.
+Touch one for its name.
+#end
+    end
+    stat at 4,7 element Lion cycle 0 p1 4 under Empty color 0x00
+    stat at 7,7 element Tiger cycle 0 p1 4 under Empty color 0x00
+    stat at 10,7 element Bear cycle 0 p1 8 under Empty color 0x00
+    stat at 13,7 element Ruffian cycle 0 p1 4 under Empty color 0x00
+    stat at 16,7 element Slime cycle 0 p2 4 under Empty color 0x00
+    stat at 24,7 element Spinning gun cycle 0 p1 4 under Empty color 0x00
+    stat at 28,7 element Pusher cycle 0 step south under Empty color 0x00
+    stat at 32,7 element Star cycle 0 p2 100 under Empty color 0x00
+    stat at 36,7 element Bullet cycle 0 step north under Empty color 0x00
+    stat at 20,7 element Shark cycle 0 p1 4 under Water color 0xF9
+    stat at 40,7 element Head cycle 0 p1 4 follower 32 under Empty color 0x00
+    stat at 41,7 element Segment cycle 0 leader 31 follower 33 under Empty color 0x00
+    stat at 42,7 element Segment cycle 0 leader 32 follower 34 under Empty color 0x00
+    stat at 43,7 element Segment cycle 0 leader 33 follower 35 under Empty color 0x00
+    stat at 44,7 element Segment cycle 0 leader 34 follower 36 under Empty color 0x00
+    stat at 45,7 element Segment cycle 0 leader 35 follower -1 under Empty color 0x00
+    stat at 2,7 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
+    oop
+@Creatures
+#end
+:touch
+$Creatures
+West to east:
+Lion, tiger, bear, ruffian, slime,
+shark in water, spinning gun, pusher,
+star, bullet, centipede.
+They are held still, but touching one
+still counts as an attack.
+#end
+    end
+    stat at 49,10 element Scroll cycle 1 under Empty color 0x00
+    oop
+A scroll.
+    end
+    stat at 52,10 element Bomb cycle 0 p1 0 under Empty color 0x00
+    stat at 55,10 element Bomb cycle 0 p1 5 under Empty color 0x00
+    stat at 2,10 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
+    oop
+@Items
+#end
+:touch
+$Items
+West to east:
+Ammo, torch, five gems, seven keys,
+energizer, scroll, bomb, lit bomb.
+#end
+    end
+    stat at 25,13 element Passage cycle 0 p3 board "Dark room" under Empty color 0x00
+    stat at 28,13 element Duplicator cycle 0 step north p2 3 under Empty color 0x00
+    stat at 31,13 element Transporter cycle 2 step north under Empty color 0x00
+    stat at 34,13 element Transporter cycle 2 step south under Empty color 0x00
+    stat at 37,13 element Transporter cycle 2 step west under Empty color 0x00
+    stat at 40,13 element Transporter cycle 2 step east under Empty color 0x00
+    stat at 51,13 element Blink wall cycle 1 p1 0 p2 2 step east under Empty color 0x00
+    stat at 57,14 element Blink wall cycle 1 p1 0 p2 2 step north under Empty color 0x00
+    stat at 2,13 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
+    oop
+@Machines and doors
+#end
+:touch
+$Machines and doors
+West to east:
+Seven doors, passage to the dark room,
+duplicator, transporters north, south,
+west and east, conveyors clockwise and
+counter-clockwise, ricochet, and two
+blink walls firing east and north.
+Their rays hurt.
+#end
+    end
+    stat at 2,16 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
+    oop
+@Terrain
+#end
+:touch
+$Terrain
+West to east:
+Forest, water, solid, normal, breakable,
+boulder, slider north-south, slider
+east-west, fake, invisible, line, blue
+block, red block, gray solid.
+#end
+    end
+    stat at 4,19 element Object cycle 3 p1 cp437:0x05 under Empty color 0x00
+    oop
+@Object, char 5 (hex 05)
+#end
+:touch
+Object, char 5 (hex 05)
+#end
+    end
+    stat at 7,19 element Object cycle 3 p1 cp437:0x06 under Empty color 0x00
+    oop
+@Object, char 6 (hex 06)
+#end
+:touch
+Object, char 6 (hex 06)
+#end
+    end
+    stat at 10,19 element Object cycle 3 p1 cp437:0x03 under Empty color 0x00
+    oop
+@Object, char 3 (hex 03)
+#end
+:touch
+Object, char 3 (hex 03)
+#end
+    end
+    stat at 13,19 element Object cycle 3 p1 cp437:0x04 under Empty color 0x00
+    oop
+@Object, char 4 (hex 04)
+#end
+:touch
+Object, char 4 (hex 04)
+#end
+    end
+    stat at 16,19 element Object cycle 3 p1 cp437:0x07 under Empty color 0x00
+    oop
+@Object, char 7 (hex 07)
+#end
+:touch
+Object, char 7 (hex 07)
+#end
+    end
+    stat at 19,19 element Object cycle 3 p1 cp437:0xF9 under Empty color 0x00
+    oop
+@Object, char 249 (hex F9)
+#end
+:touch
+Object, char 249 (hex F9)
+#end
+    end
+    stat at 22,19 element Object cycle 3 p1 cp437:0xFA under Empty color 0x00
+    oop
+@Object, char 250 (hex FA)
+#end
+:touch
+Object, char 250 (hex FA)
+#end
+    end
+    stat at 25,19 element Object cycle 3 p1 cp437:0x09 under Empty color 0x00
+    oop
+@Object, char 9 (hex 09)
+#end
+:touch
+Object, char 9 (hex 09)
+#end
+    end
+    stat at 28,19 element Object cycle 3 p1 cp437:0x08 under Empty color 0x00
+    oop
+@Object, char 8 (hex 08)
+#end
+:touch
+Object, char 8 (hex 08)
+#end
+    end
+    stat at 31,19 element Object cycle 3 p1 cp437:0x7F under Empty color 0x00
+    oop
+@Object, char 127 (hex 7F)
+#end
+:touch
+Object, char 127 (hex 7F)
+#end
+    end
+    stat at 34,19 element Object cycle 3 p1 cp437:0xE3 under Empty color 0x00
+    oop
+@Object, char 227 (hex E3)
+#end
+:touch
+Object, char 227 (hex E3)
+#end
+    end
+    stat at 37,19 element Object cycle 3 p1 cp437:0x0F under Empty color 0x00
+    oop
+@Object, char 15 (hex 0F)
+#end
+:touch
+Object, char 15 (hex 0F)
+#end
+    end
+    stat at 40,19 element Object cycle 3 p1 cp437:0x10 under Empty color 0x00
+    oop
+@Object, char 16 (hex 10)
+#end
+:touch
+Object, char 16 (hex 10)
+#end
+    end
+    stat at 43,19 element Object cycle 3 p1 cp437:0x11 under Empty color 0x00
+    oop
+@Object, char 17 (hex 11)
+#end
+:touch
+Object, char 17 (hex 11)
+#end
+    end
+    stat at 46,19 element Object cycle 3 p1 cp437:0x1E under Empty color 0x00
+    oop
+@Object, char 30 (hex 1E)
+#end
+:touch
+Object, char 30 (hex 1E)
+#end
+    end
+    stat at 49,19 element Object cycle 3 p1 cp437:0x1F under Empty color 0x00
+    oop
+@Object, char 31 (hex 1F)
+#end
+:touch
+Object, char 31 (hex 1F)
+#end
+    end
+    stat at 52,19 element Object cycle 3 p1 cp437:0x18 under Empty color 0x00
+    oop
+@Object, char 24 (hex 18)
+#end
+:touch
+Object, char 24 (hex 18)
+#end
+    end
+    stat at 55,19 element Object cycle 3 p1 cp437:0x19 under Empty color 0x00
+    oop
+@Object, char 25 (hex 19)
+#end
+:touch
+Object, char 25 (hex 19)
+#end
+    end
+    stat at 58,19 element Object cycle 3 p1 cp437:0x1A under Empty color 0x00
+    oop
+@Object, char 26 (hex 1A)
+#end
+:touch
+Object, char 26 (hex 1A)
+#end
+    end
+    stat at 4,21 element Object cycle 3 p1 cp437:0x1B under Empty color 0x00
+    oop
+@Object, char 27 (hex 1B)
+#end
+:touch
+Object, char 27 (hex 1B)
+#end
+    end
+    stat at 7,21 element Object cycle 3 p1 cp437:0xDC under Empty color 0x00
+    oop
+@Object, char 220 (hex DC)
+#end
+:touch
+Object, char 220 (hex DC)
+#end
+    end
+    stat at 10,21 element Object cycle 3 p1 cp437:0xDF under Empty color 0x00
+    oop
+@Object, char 223 (hex DF)
+#end
+:touch
+Object, char 223 (hex DF)
+#end
+    end
+    stat at 13,21 element Object cycle 3 p1 cp437:0xDD under Empty color 0x00
+    oop
+@Object, char 221 (hex DD)
+#end
+:touch
+Object, char 221 (hex DD)
+#end
+    end
+    stat at 16,21 element Object cycle 3 p1 cp437:0xDE under Empty color 0x00
+    oop
+@Object, char 222 (hex DE)
+#end
+:touch
+Object, char 222 (hex DE)
+#end
+    end
+    stat at 19,21 element Object cycle 3 p1 cp437:0xDB under Empty color 0x00
+    oop
+@Object, char 219 (hex DB)
+#end
+:touch
+Object, char 219 (hex DB)
+#end
+    end
+    stat at 22,21 element Object cycle 3 p1 cp437:0xB0 under Empty color 0x00
+    oop
+@Object, char 176 (hex B0)
+#end
+:touch
+Object, char 176 (hex B0)
+#end
+    end
+    stat at 25,21 element Object cycle 3 p1 cp437:0xB1 under Empty color 0x00
+    oop
+@Object, char 177 (hex B1)
+#end
+:touch
+Object, char 177 (hex B1)
+#end
+    end
+    stat at 28,21 element Object cycle 3 p1 cp437:0xB2 under Empty color 0x00
+    oop
+@Object, char 178 (hex B2)
+#end
+:touch
+Object, char 178 (hex B2)
+#end
+    end
+    stat at 31,21 element Object cycle 3 p1 cp437:0xFE under Empty color 0x00
+    oop
+@Object, char 254 (hex FE)
+#end
+:touch
+Object, char 254 (hex FE)
+#end
+    end
+    stat at 34,21 element Object cycle 3 p1 cp437:0xB3 under Empty color 0x00
+    oop
+@Object, char 179 (hex B3)
+#end
+:touch
+Object, char 179 (hex B3)
+#end
+    end
+    stat at 37,21 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
+    oop
+@Object, char 196 (hex C4)
+#end
+:touch
+Object, char 196 (hex C4)
+#end
+    end
+    stat at 40,21 element Object cycle 3 p1 cp437:0xC5 under Empty color 0x00
+    oop
+@Object, char 197 (hex C5)
+#end
+:touch
+Object, char 197 (hex C5)
+#end
+    end
+    stat at 43,21 element Object cycle 3 p1 cp437:0xDA under Empty color 0x00
+    oop
+@Object, char 218 (hex DA)
+#end
+:touch
+Object, char 218 (hex DA)
+#end
+    end
+    stat at 46,21 element Object cycle 3 p1 cp437:0xBF under Empty color 0x00
+    oop
+@Object, char 191 (hex BF)
+#end
+:touch
+Object, char 191 (hex BF)
+#end
+    end
+    stat at 49,21 element Object cycle 3 p1 cp437:0xC0 under Empty color 0x00
+    oop
+@Object, char 192 (hex C0)
+#end
+:touch
+Object, char 192 (hex C0)
+#end
+    end
+    stat at 52,21 element Object cycle 3 p1 cp437:0xD9 under Empty color 0x00
+    oop
+@Object, char 217 (hex D9)
+#end
+:touch
+Object, char 217 (hex D9)
+#end
+    end
+    stat at 55,21 element Object cycle 3 p1 cp437:0xC3 under Empty color 0x00
+    oop
+@Object, char 195 (hex C3)
+#end
+:touch
+Object, char 195 (hex C3)
+#end
+    end
+    stat at 58,21 element Object cycle 3 p1 cp437:0xB4 under Empty color 0x00
+    oop
+@Object, char 180 (hex B4)
+#end
+:touch
+Object, char 180 (hex B4)
+#end
+    end
+    stat at 4,23 element Object cycle 3 p1 cp437:0xC2 under Empty color 0x00
+    oop
+@Object, char 194 (hex C2)
+#end
+:touch
+Object, char 194 (hex C2)
+#end
+    end
+    stat at 7,23 element Object cycle 3 p1 cp437:0xC1 under Empty color 0x00
+    oop
+@Object, char 193 (hex C1)
+#end
+:touch
+Object, char 193 (hex C1)
+#end
+    end
+    stat at 10,23 element Object cycle 3 p1 cp437:0xBA under Empty color 0x00
+    oop
+@Object, char 186 (hex BA)
+#end
+:touch
+Object, char 186 (hex BA)
+#end
+    end
+    stat at 13,23 element Object cycle 3 p1 cp437:0xCD under Empty color 0x00
+    oop
+@Object, char 205 (hex CD)
+#end
+:touch
+Object, char 205 (hex CD)
+#end
+    end
+    stat at 16,23 element Object cycle 3 p1 cp437:0xCE under Empty color 0x00
+    oop
+@Object, char 206 (hex CE)
+#end
+:touch
+Object, char 206 (hex CE)
+#end
+    end
+    stat at 19,23 element Object cycle 3 p1 cp437:0x41 under Empty color 0x00
+    oop
+@Object, char 65 (hex 41)
+#end
+:touch
+Object, char 65 (hex 41)
+#end
+    end
+    stat at 22,23 element Object cycle 3 p1 cp437:0x9D under Empty color 0x00
+    oop
+@Object, char 157 (hex 9D)
+#end
+:touch
+Object, char 157 (hex 9D)
+#end
+    end
+    stat at 25,23 element Object cycle 3 p1 cp437:0xEC under Empty color 0x00
+    oop
+@Object, char 236 (hex EC)
+#end
+:touch
+Object, char 236 (hex EC)
+#end
+    end
+    stat at 28,23 element Object cycle 3 p1 cp437:0xF7 under Empty color 0x00
+    oop
+@Object, char 247 (hex F7)
+#end
+:touch
+Object, char 247 (hex F7)
+#end
+    end
+    stat at 31,23 element Object cycle 3 p1 cp437:0x6F under Empty color 0x00
+    oop
+@Object, char 111 (hex 6F)
+#end
+:touch
+Object, char 111 (hex 6F)
+#end
+    end
+    stat at 34,23 element Object cycle 3 p1 cp437:0x0D under Empty color 0x00
+    oop
+@Object, char 13 (hex 0D)
+#end
+:touch
+Object, char 13 (hex 0D)
+#end
+    end
+    stat at 37,23 element Object cycle 3 p1 cp437:0x0E under Empty color 0x00
+    oop
+@Object, char 14 (hex 0E)
+#end
+:touch
+Object, char 14 (hex 0E)
+#end
+    end
+    stat at 40,23 element Object cycle 3 p1 cp437:0xE8 under Empty color 0x00
+    oop
+@Object, char 232 (hex E8)
+#end
+:touch
+Object, char 232 (hex E8)
+#end
+    end
+    stat at 43,23 element Object cycle 3 p1 cp437:0x16 under Empty color 0x00
+    oop
+@Object, char 22 (hex 16)
+#end
+:touch
+Object, char 22 (hex 16)
+#end
+    end
+    stat at 46,23 element Object cycle 3 p1 cp437:0xF0 under Empty color 0x00
+    oop
+@Object, char 240 (hex F0)
+#end
+:touch
+Object, char 240 (hex F0)
+#end
+    end
+    stat at 49,23 element Object cycle 3 p1 cp437:0x2A under Empty color 0x00
+    oop
+@Object, char 42 (hex 2A)
+#end
+:touch
+Object, char 42 (hex 2A)
+#end
+    end
+    stat at 52,23 element Object cycle 3 p1 cp437:0x24 under Empty color 0x00
+    oop
+@Object, char 36 (hex 24)
+#end
+:touch
+Object, char 36 (hex 24)
+#end
+    end
+    stat at 55,23 element Object cycle 3 p1 cp437:0x21 under Empty color 0x00
+    oop
+@Object, char 33 (hex 21)
+#end
+:touch
+Object, char 33 (hex 21)
+#end
+    end
+    stat at 58,23 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
+    oop
+@Object, char 63 (hex 3F)
+#end
+:touch
+Object, char 63 (hex 3F)
+#end
+    end
+    stat at 2,19 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
+    oop
+@Objects, row one
+#end
+:touch
+$Objects, row one
+West to east:
+Touch one for its character number.
+#end
+    end
+    stat at 2,21 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
+    oop
+@Objects, row two
+#end
+:touch
+$Objects, row two
+West to east:
+Touch one for its character number.
+#end
+    end
+    stat at 2,23 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
+    oop
+@Objects, row three
+#end
+:touch
+$Objects, row three
+West to east:
+Touch one for its character number.
+#end
+    end
+  end
+end
+
+board "Dark room"
+  start player at 30,12
+  max-shots 255
+  dark true
+  reenter false
+  time-limit 0
+  exits north none south none west none east none
+  grid
+  ############################################################
+  #..........................................................#
+  #..........................................................#
+  #..........................................................#
+  #..........................................................#
+  #..........................................................#
+  #..........................................................#
+  #..........................................................#
+  #............................C.............................#
+  #..........................................................#
+  #..........................................................#
+  #.........................B..@..B..........................#
+  #..........................................................#
+  #..........................................................#
+  #..........................................................#
+  #........................D.......E.........................#
+  #..........................................................#
+  #..........................................................#
+  #..........................................................#
+  #............................A.............................#
+  #..........................................................#
+  #..........................................................#
+  #..........................................................#
+  #..........................................................#
+  ############################################################
+  end
+  legend
+    . = Empty color 0x00
+    # = Solid color 0x07
+    @ = Player color 0x1F under Empty color 0x00
+    A = Passage color 0x5F
+    B = Torch color 0x06
+    C = Object color 0x0E
+    D = Lion color 0x0C
+    E = Object color 0x0F
+  end
+  stats
+    stat at 30,20 element Passage cycle 0 p3 board "Gallery" under Empty color 0x00
+    stat at 30,9 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
+    oop
+@Smiley in the dark
+#end
+:touch
+Smiley in the dark
+#end
+    end
+    stat at 26,16 element Lion cycle 0 p1 4 under Empty color 0x00
+    stat at 34,16 element Object cycle 3 p1 cp437:0x21 under Empty color 0x00
+    oop
+@Way out
+#end
+:touch
+Is the tour over?
+!done;Yes, end the game
+!stay;No, keep looking
+#end
+:stay
+#end
+:done
+#endgame
+    end
   end
 end
 
@@ -119,7 +1027,7 @@ board "Objects"
     J = Passage color 0x0E
   end
   stats
-    stat at 3,3 element Object cycle 0 p1 cp437:0x01 under Empty color 0x00
+    stat at 3,3 element Object cycle 3 p1 cp437:0x01 under Empty color 0x00
     oop
 @glyph 01
 #end
@@ -127,7 +1035,7 @@ board "Objects"
 "glyph 01"
 #end
     end
-    stat at 6,3 element Object cycle 0 p1 cp437:0x02 under Empty color 0x00
+    stat at 6,3 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
     oop
 @glyph 02
 #end
@@ -135,7 +1043,7 @@ board "Objects"
 "glyph 02"
 #end
     end
-    stat at 9,3 element Object cycle 0 p1 cp437:0x0B under Empty color 0x00
+    stat at 9,3 element Object cycle 3 p1 cp437:0x0B under Empty color 0x00
     oop
 @glyph 0B
 #end
@@ -143,7 +1051,7 @@ board "Objects"
 "glyph 0B"
 #end
     end
-    stat at 12,3 element Object cycle 0 p1 cp437:0x0C under Empty color 0x00
+    stat at 12,3 element Object cycle 3 p1 cp437:0x0C under Empty color 0x00
     oop
 @glyph 0C
 #end
@@ -151,7 +1059,7 @@ board "Objects"
 "glyph 0C"
 #end
     end
-    stat at 15,3 element Object cycle 0 p1 cp437:0xEA under Empty color 0x00
+    stat at 15,3 element Object cycle 3 p1 cp437:0xEA under Empty color 0x00
     oop
 @glyph EA
 #end
@@ -159,7 +1067,7 @@ board "Objects"
 "glyph EA"
 #end
     end
-    stat at 18,3 element Object cycle 0 p1 cp437:0x05 under Empty color 0x00
+    stat at 18,3 element Object cycle 3 p1 cp437:0x05 under Empty color 0x00
     oop
 @glyph 05
 #end
@@ -167,7 +1075,7 @@ board "Objects"
 "glyph 05"
 #end
     end
-    stat at 21,3 element Object cycle 0 p1 cp437:0x06 under Empty color 0x00
+    stat at 21,3 element Object cycle 3 p1 cp437:0x06 under Empty color 0x00
     oop
 @glyph 06
 #end
@@ -175,7 +1083,7 @@ board "Objects"
 "glyph 06"
 #end
     end
-    stat at 24,3 element Object cycle 0 p1 cp437:0x03 under Empty color 0x00
+    stat at 24,3 element Object cycle 3 p1 cp437:0x03 under Empty color 0x00
     oop
 @glyph 03
 #end
@@ -183,7 +1091,7 @@ board "Objects"
 "glyph 03"
 #end
     end
-    stat at 27,3 element Object cycle 0 p1 cp437:0x04 under Empty color 0x00
+    stat at 27,3 element Object cycle 3 p1 cp437:0x04 under Empty color 0x00
     oop
 @glyph 04
 #end
@@ -191,7 +1099,7 @@ board "Objects"
 "glyph 04"
 #end
     end
-    stat at 30,3 element Object cycle 0 p1 cp437:0x07 under Empty color 0x00
+    stat at 30,3 element Object cycle 3 p1 cp437:0x07 under Empty color 0x00
     oop
 @glyph 07
 #end
@@ -199,7 +1107,7 @@ board "Objects"
 "glyph 07"
 #end
     end
-    stat at 33,3 element Object cycle 0 p1 cp437:0xF9 under Empty color 0x00
+    stat at 33,3 element Object cycle 3 p1 cp437:0xF9 under Empty color 0x00
     oop
 @glyph F9
 #end
@@ -207,7 +1115,7 @@ board "Objects"
 "glyph F9"
 #end
     end
-    stat at 36,3 element Object cycle 0 p1 cp437:0xFA under Empty color 0x00
+    stat at 36,3 element Object cycle 3 p1 cp437:0xFA under Empty color 0x00
     oop
 @glyph FA
 #end
@@ -215,7 +1123,7 @@ board "Objects"
 "glyph FA"
 #end
     end
-    stat at 39,3 element Object cycle 0 p1 cp437:0x09 under Empty color 0x00
+    stat at 39,3 element Object cycle 3 p1 cp437:0x09 under Empty color 0x00
     oop
 @glyph 09
 #end
@@ -223,7 +1131,7 @@ board "Objects"
 "glyph 09"
 #end
     end
-    stat at 42,3 element Object cycle 0 p1 cp437:0x08 under Empty color 0x00
+    stat at 42,3 element Object cycle 3 p1 cp437:0x08 under Empty color 0x00
     oop
 @glyph 08
 #end
@@ -231,7 +1139,7 @@ board "Objects"
 "glyph 08"
 #end
     end
-    stat at 45,3 element Object cycle 0 p1 cp437:0x7F under Empty color 0x00
+    stat at 45,3 element Object cycle 3 p1 cp437:0x7F under Empty color 0x00
     oop
 @glyph 7F
 #end
@@ -239,7 +1147,7 @@ board "Objects"
 "glyph 7F"
 #end
     end
-    stat at 48,3 element Object cycle 0 p1 cp437:0xE3 under Empty color 0x00
+    stat at 48,3 element Object cycle 3 p1 cp437:0xE3 under Empty color 0x00
     oop
 @glyph E3
 #end
@@ -247,7 +1155,7 @@ board "Objects"
 "glyph E3"
 #end
     end
-    stat at 51,3 element Object cycle 0 p1 cp437:0x0F under Empty color 0x00
+    stat at 51,3 element Object cycle 3 p1 cp437:0x0F under Empty color 0x00
     oop
 @glyph 0F
 #end
@@ -255,7 +1163,7 @@ board "Objects"
 "glyph 0F"
 #end
     end
-    stat at 54,3 element Object cycle 0 p1 cp437:0x10 under Empty color 0x00
+    stat at 54,3 element Object cycle 3 p1 cp437:0x10 under Empty color 0x00
     oop
 @glyph 10
 #end
@@ -263,7 +1171,7 @@ board "Objects"
 "glyph 10"
 #end
     end
-    stat at 3,7 element Object cycle 0 p1 cp437:0x11 under Empty color 0x00
+    stat at 3,7 element Object cycle 3 p1 cp437:0x11 under Empty color 0x00
     oop
 @glyph 11
 #end
@@ -271,7 +1179,7 @@ board "Objects"
 "glyph 11"
 #end
     end
-    stat at 6,7 element Object cycle 0 p1 cp437:0x1E under Empty color 0x00
+    stat at 6,7 element Object cycle 3 p1 cp437:0x1E under Empty color 0x00
     oop
 @glyph 1E
 #end
@@ -279,7 +1187,7 @@ board "Objects"
 "glyph 1E"
 #end
     end
-    stat at 9,7 element Object cycle 0 p1 cp437:0x1F under Empty color 0x00
+    stat at 9,7 element Object cycle 3 p1 cp437:0x1F under Empty color 0x00
     oop
 @glyph 1F
 #end
@@ -287,7 +1195,7 @@ board "Objects"
 "glyph 1F"
 #end
     end
-    stat at 12,7 element Object cycle 0 p1 cp437:0x18 under Empty color 0x00
+    stat at 12,7 element Object cycle 3 p1 cp437:0x18 under Empty color 0x00
     oop
 @glyph 18
 #end
@@ -295,7 +1203,7 @@ board "Objects"
 "glyph 18"
 #end
     end
-    stat at 15,7 element Object cycle 0 p1 cp437:0x19 under Empty color 0x00
+    stat at 15,7 element Object cycle 3 p1 cp437:0x19 under Empty color 0x00
     oop
 @glyph 19
 #end
@@ -303,7 +1211,7 @@ board "Objects"
 "glyph 19"
 #end
     end
-    stat at 18,7 element Object cycle 0 p1 cp437:0x1A under Empty color 0x00
+    stat at 18,7 element Object cycle 3 p1 cp437:0x1A under Empty color 0x00
     oop
 @glyph 1A
 #end
@@ -311,7 +1219,7 @@ board "Objects"
 "glyph 1A"
 #end
     end
-    stat at 21,7 element Object cycle 0 p1 cp437:0x1B under Empty color 0x00
+    stat at 21,7 element Object cycle 3 p1 cp437:0x1B under Empty color 0x00
     oop
 @glyph 1B
 #end
@@ -319,7 +1227,7 @@ board "Objects"
 "glyph 1B"
 #end
     end
-    stat at 24,7 element Object cycle 0 p1 cp437:0xDC under Empty color 0x00
+    stat at 24,7 element Object cycle 3 p1 cp437:0xDC under Empty color 0x00
     oop
 @glyph DC
 #end
@@ -327,7 +1235,7 @@ board "Objects"
 "glyph DC"
 #end
     end
-    stat at 27,7 element Object cycle 0 p1 cp437:0xDF under Empty color 0x00
+    stat at 27,7 element Object cycle 3 p1 cp437:0xDF under Empty color 0x00
     oop
 @glyph DF
 #end
@@ -335,7 +1243,7 @@ board "Objects"
 "glyph DF"
 #end
     end
-    stat at 30,7 element Object cycle 0 p1 cp437:0xDD under Empty color 0x00
+    stat at 30,7 element Object cycle 3 p1 cp437:0xDD under Empty color 0x00
     oop
 @glyph DD
 #end
@@ -343,7 +1251,7 @@ board "Objects"
 "glyph DD"
 #end
     end
-    stat at 33,7 element Object cycle 0 p1 cp437:0xDE under Empty color 0x00
+    stat at 33,7 element Object cycle 3 p1 cp437:0xDE under Empty color 0x00
     oop
 @glyph DE
 #end
@@ -351,7 +1259,7 @@ board "Objects"
 "glyph DE"
 #end
     end
-    stat at 36,7 element Object cycle 0 p1 cp437:0xDB under Empty color 0x00
+    stat at 36,7 element Object cycle 3 p1 cp437:0xDB under Empty color 0x00
     oop
 @glyph DB
 #end
@@ -359,7 +1267,7 @@ board "Objects"
 "glyph DB"
 #end
     end
-    stat at 39,7 element Object cycle 0 p1 cp437:0xB0 under Empty color 0x00
+    stat at 39,7 element Object cycle 3 p1 cp437:0xB0 under Empty color 0x00
     oop
 @glyph B0
 #end
@@ -367,7 +1275,7 @@ board "Objects"
 "glyph B0"
 #end
     end
-    stat at 42,7 element Object cycle 0 p1 cp437:0xB1 under Empty color 0x00
+    stat at 42,7 element Object cycle 3 p1 cp437:0xB1 under Empty color 0x00
     oop
 @glyph B1
 #end
@@ -375,7 +1283,7 @@ board "Objects"
 "glyph B1"
 #end
     end
-    stat at 45,7 element Object cycle 0 p1 cp437:0xB2 under Empty color 0x00
+    stat at 45,7 element Object cycle 3 p1 cp437:0xB2 under Empty color 0x00
     oop
 @glyph B2
 #end
@@ -383,7 +1291,7 @@ board "Objects"
 "glyph B2"
 #end
     end
-    stat at 48,7 element Object cycle 0 p1 cp437:0xFE under Empty color 0x00
+    stat at 48,7 element Object cycle 3 p1 cp437:0xFE under Empty color 0x00
     oop
 @glyph FE
 #end
@@ -391,7 +1299,7 @@ board "Objects"
 "glyph FE"
 #end
     end
-    stat at 51,7 element Object cycle 0 p1 cp437:0xB3 under Empty color 0x00
+    stat at 51,7 element Object cycle 3 p1 cp437:0xB3 under Empty color 0x00
     oop
 @glyph B3
 #end
@@ -399,7 +1307,7 @@ board "Objects"
 "glyph B3"
 #end
     end
-    stat at 54,7 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 54,7 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @glyph C4
 #end
@@ -407,7 +1315,7 @@ board "Objects"
 "glyph C4"
 #end
     end
-    stat at 3,11 element Object cycle 0 p1 cp437:0xC5 under Empty color 0x00
+    stat at 3,11 element Object cycle 3 p1 cp437:0xC5 under Empty color 0x00
     oop
 @glyph C5
 #end
@@ -415,7 +1323,7 @@ board "Objects"
 "glyph C5"
 #end
     end
-    stat at 6,11 element Object cycle 0 p1 cp437:0xDA under Empty color 0x00
+    stat at 6,11 element Object cycle 3 p1 cp437:0xDA under Empty color 0x00
     oop
 @glyph DA
 #end
@@ -423,7 +1331,7 @@ board "Objects"
 "glyph DA"
 #end
     end
-    stat at 9,11 element Object cycle 0 p1 cp437:0xBF under Empty color 0x00
+    stat at 9,11 element Object cycle 3 p1 cp437:0xBF under Empty color 0x00
     oop
 @glyph BF
 #end
@@ -431,7 +1339,7 @@ board "Objects"
 "glyph BF"
 #end
     end
-    stat at 12,11 element Object cycle 0 p1 cp437:0xC0 under Empty color 0x00
+    stat at 12,11 element Object cycle 3 p1 cp437:0xC0 under Empty color 0x00
     oop
 @glyph C0
 #end
@@ -439,7 +1347,7 @@ board "Objects"
 "glyph C0"
 #end
     end
-    stat at 15,11 element Object cycle 0 p1 cp437:0xD9 under Empty color 0x00
+    stat at 15,11 element Object cycle 3 p1 cp437:0xD9 under Empty color 0x00
     oop
 @glyph D9
 #end
@@ -447,7 +1355,7 @@ board "Objects"
 "glyph D9"
 #end
     end
-    stat at 18,11 element Object cycle 0 p1 cp437:0xC3 under Empty color 0x00
+    stat at 18,11 element Object cycle 3 p1 cp437:0xC3 under Empty color 0x00
     oop
 @glyph C3
 #end
@@ -455,7 +1363,7 @@ board "Objects"
 "glyph C3"
 #end
     end
-    stat at 21,11 element Object cycle 0 p1 cp437:0xB4 under Empty color 0x00
+    stat at 21,11 element Object cycle 3 p1 cp437:0xB4 under Empty color 0x00
     oop
 @glyph B4
 #end
@@ -463,7 +1371,7 @@ board "Objects"
 "glyph B4"
 #end
     end
-    stat at 24,11 element Object cycle 0 p1 cp437:0xC2 under Empty color 0x00
+    stat at 24,11 element Object cycle 3 p1 cp437:0xC2 under Empty color 0x00
     oop
 @glyph C2
 #end
@@ -471,7 +1379,7 @@ board "Objects"
 "glyph C2"
 #end
     end
-    stat at 27,11 element Object cycle 0 p1 cp437:0xC1 under Empty color 0x00
+    stat at 27,11 element Object cycle 3 p1 cp437:0xC1 under Empty color 0x00
     oop
 @glyph C1
 #end
@@ -479,7 +1387,7 @@ board "Objects"
 "glyph C1"
 #end
     end
-    stat at 30,11 element Object cycle 0 p1 cp437:0xBA under Empty color 0x00
+    stat at 30,11 element Object cycle 3 p1 cp437:0xBA under Empty color 0x00
     oop
 @glyph BA
 #end
@@ -487,7 +1395,7 @@ board "Objects"
 "glyph BA"
 #end
     end
-    stat at 33,11 element Object cycle 0 p1 cp437:0xCD under Empty color 0x00
+    stat at 33,11 element Object cycle 3 p1 cp437:0xCD under Empty color 0x00
     oop
 @glyph CD
 #end
@@ -495,7 +1403,7 @@ board "Objects"
 "glyph CD"
 #end
     end
-    stat at 36,11 element Object cycle 0 p1 cp437:0xCE under Empty color 0x00
+    stat at 36,11 element Object cycle 3 p1 cp437:0xCE under Empty color 0x00
     oop
 @glyph CE
 #end
@@ -503,7 +1411,7 @@ board "Objects"
 "glyph CE"
 #end
     end
-    stat at 39,11 element Object cycle 0 p1 cp437:0x41 under Empty color 0x00
+    stat at 39,11 element Object cycle 3 p1 cp437:0x41 under Empty color 0x00
     oop
 @glyph 41
 #end
@@ -511,7 +1419,7 @@ board "Objects"
 "glyph 41"
 #end
     end
-    stat at 42,11 element Object cycle 0 p1 cp437:0x9D under Empty color 0x00
+    stat at 42,11 element Object cycle 3 p1 cp437:0x9D under Empty color 0x00
     oop
 @glyph 9D
 #end
@@ -519,7 +1427,7 @@ board "Objects"
 "glyph 9D"
 #end
     end
-    stat at 45,11 element Object cycle 0 p1 cp437:0xEC under Empty color 0x00
+    stat at 45,11 element Object cycle 3 p1 cp437:0xEC under Empty color 0x00
     oop
 @glyph EC
 #end
@@ -527,7 +1435,7 @@ board "Objects"
 "glyph EC"
 #end
     end
-    stat at 48,11 element Object cycle 0 p1 cp437:0xF7 under Empty color 0x00
+    stat at 48,11 element Object cycle 3 p1 cp437:0xF7 under Empty color 0x00
     oop
 @glyph F7
 #end
@@ -535,7 +1443,7 @@ board "Objects"
 "glyph F7"
 #end
     end
-    stat at 51,11 element Object cycle 0 p1 cp437:0x6F under Empty color 0x00
+    stat at 51,11 element Object cycle 3 p1 cp437:0x6F under Empty color 0x00
     oop
 @glyph 6F
 #end
@@ -543,7 +1451,7 @@ board "Objects"
 "glyph 6F"
 #end
     end
-    stat at 54,11 element Object cycle 0 p1 cp437:0x0D under Empty color 0x00
+    stat at 54,11 element Object cycle 3 p1 cp437:0x0D under Empty color 0x00
     oop
 @glyph 0D
 #end
@@ -551,7 +1459,7 @@ board "Objects"
 "glyph 0D"
 #end
     end
-    stat at 3,15 element Object cycle 0 p1 cp437:0x0E under Empty color 0x00
+    stat at 3,15 element Object cycle 3 p1 cp437:0x0E under Empty color 0x00
     oop
 @glyph 0E
 #end
@@ -559,7 +1467,7 @@ board "Objects"
 "glyph 0E"
 #end
     end
-    stat at 6,15 element Object cycle 0 p1 cp437:0xE8 under Empty color 0x00
+    stat at 6,15 element Object cycle 3 p1 cp437:0xE8 under Empty color 0x00
     oop
 @glyph E8
 #end
@@ -567,7 +1475,7 @@ board "Objects"
 "glyph E8"
 #end
     end
-    stat at 9,15 element Object cycle 0 p1 cp437:0x16 under Empty color 0x00
+    stat at 9,15 element Object cycle 3 p1 cp437:0x16 under Empty color 0x00
     oop
 @glyph 16
 #end
@@ -575,7 +1483,7 @@ board "Objects"
 "glyph 16"
 #end
     end
-    stat at 12,15 element Object cycle 0 p1 cp437:0xF0 under Empty color 0x00
+    stat at 12,15 element Object cycle 3 p1 cp437:0xF0 under Empty color 0x00
     oop
 @glyph F0
 #end
@@ -583,7 +1491,7 @@ board "Objects"
 "glyph F0"
 #end
     end
-    stat at 15,15 element Object cycle 0 p1 cp437:0x2A under Empty color 0x00
+    stat at 15,15 element Object cycle 3 p1 cp437:0x2A under Empty color 0x00
     oop
 @glyph 2A
 #end
@@ -591,7 +1499,7 @@ board "Objects"
 "glyph 2A"
 #end
     end
-    stat at 18,15 element Object cycle 0 p1 cp437:0x24 under Empty color 0x00
+    stat at 18,15 element Object cycle 3 p1 cp437:0x24 under Empty color 0x00
     oop
 @glyph 24
 #end
@@ -599,7 +1507,7 @@ board "Objects"
 "glyph 24"
 #end
     end
-    stat at 21,15 element Object cycle 0 p1 cp437:0x21 under Empty color 0x00
+    stat at 21,15 element Object cycle 3 p1 cp437:0x21 under Empty color 0x00
     oop
 @glyph 21
 #end
@@ -607,7 +1515,7 @@ board "Objects"
 "glyph 21"
 #end
     end
-    stat at 24,15 element Object cycle 0 p1 cp437:0x3F under Empty color 0x00
+    stat at 24,15 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
     oop
 @glyph 3F
 #end
@@ -617,7 +1525,7 @@ board "Objects"
     end
     stat at 54,23 element Passage cycle 0 p3 board "Creatures" under Empty color 0x00
     stat at 57,23 element Passage cycle 0 p3 board "Items" under Empty color 0x00
-    stat at 3,23 element Object cycle 0 p1 cp437:0x02 under Empty color 0x00
+    stat at 3,23 element Object cycle 3 p1 cp437:0x02 under Empty color 0x00
     oop
 @guide
 #end
@@ -625,7 +1533,7 @@ board "Objects"
 "That is the whole show."
 #endgame
     end
-    stat at 40,19 element Object cycle 0 p1 cp437:0xDA under Empty color 0x00
+    stat at 40,19 element Object cycle 3 p1 cp437:0xDA under Empty color 0x00
     oop
 @fence
 #end
@@ -633,7 +1541,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 41,19 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 41,19 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @fence
 #end
@@ -641,7 +1549,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 42,19 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 42,19 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @fence
 #end
@@ -649,7 +1557,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 43,19 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 43,19 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @fence
 #end
@@ -657,7 +1565,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 44,19 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 44,19 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @fence
 #end
@@ -665,7 +1573,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 45,19 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 45,19 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @fence
 #end
@@ -673,7 +1581,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 46,19 element Object cycle 0 p1 cp437:0xBF under Empty color 0x00
+    stat at 46,19 element Object cycle 3 p1 cp437:0xBF under Empty color 0x00
     oop
 @fence
 #end
@@ -681,7 +1589,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 40,20 element Object cycle 0 p1 cp437:0xB3 under Empty color 0x00
+    stat at 40,20 element Object cycle 3 p1 cp437:0xB3 under Empty color 0x00
     oop
 @fence
 #end
@@ -689,7 +1597,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 46,20 element Object cycle 0 p1 cp437:0xB3 under Empty color 0x00
+    stat at 46,20 element Object cycle 3 p1 cp437:0xB3 under Empty color 0x00
     oop
 @fence
 #end
@@ -697,7 +1605,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 40,21 element Object cycle 0 p1 cp437:0xC0 under Empty color 0x00
+    stat at 40,21 element Object cycle 3 p1 cp437:0xC0 under Empty color 0x00
     oop
 @fence
 #end
@@ -705,7 +1613,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 41,21 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 41,21 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @fence
 #end
@@ -713,7 +1621,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 42,21 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 42,21 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @fence
 #end
@@ -721,7 +1629,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 43,21 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 43,21 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @fence
 #end
@@ -729,7 +1637,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 44,21 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 44,21 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @fence
 #end
@@ -737,7 +1645,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 45,21 element Object cycle 0 p1 cp437:0xC4 under Empty color 0x00
+    stat at 45,21 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
 @fence
 #end
@@ -745,7 +1653,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 46,21 element Object cycle 0 p1 cp437:0xD9 under Empty color 0x00
+    stat at 46,21 element Object cycle 3 p1 cp437:0xD9 under Empty color 0x00
     oop
 @fence
 #end
@@ -753,7 +1661,7 @@ board "Objects"
 "fence"
 #end
     end
-    stat at 6,20 element Object cycle 0 p1 cp437:0xDB under Empty color 0x00
+    stat at 6,20 element Object cycle 3 p1 cp437:0xDB under Empty color 0x00
     oop
 @brick
 #end
@@ -761,7 +1669,7 @@ board "Objects"
 "brick"
 #end
     end
-    stat at 7,20 element Object cycle 0 p1 cp437:0xDB under Empty color 0x00
+    stat at 7,20 element Object cycle 3 p1 cp437:0xDB under Empty color 0x00
     oop
 @brick
 #end
@@ -769,7 +1677,7 @@ board "Objects"
 "brick"
 #end
     end
-    stat at 8,20 element Object cycle 0 p1 cp437:0xDC under Empty color 0x00
+    stat at 8,20 element Object cycle 3 p1 cp437:0xDC under Empty color 0x00
     oop
 @brick
 #end
@@ -777,7 +1685,7 @@ board "Objects"
 "brick"
 #end
     end
-    stat at 9,20 element Object cycle 0 p1 cp437:0xDC under Empty color 0x00
+    stat at 9,20 element Object cycle 3 p1 cp437:0xDC under Empty color 0x00
     oop
 @brick
 #end
@@ -785,7 +1693,7 @@ board "Objects"
 "brick"
 #end
     end
-    stat at 10,20 element Object cycle 0 p1 cp437:0xDF under Empty color 0x00
+    stat at 10,20 element Object cycle 3 p1 cp437:0xDF under Empty color 0x00
     oop
 @brick
 #end
@@ -793,7 +1701,7 @@ board "Objects"
 "brick"
 #end
     end
-    stat at 11,20 element Object cycle 0 p1 cp437:0xDF under Empty color 0x00
+    stat at 11,20 element Object cycle 3 p1 cp437:0xDF under Empty color 0x00
     oop
 @brick
 #end
@@ -801,7 +1709,7 @@ board "Objects"
 "brick"
 #end
     end
-    stat at 12,20 element Object cycle 0 p1 cp437:0xDB under Empty color 0x00
+    stat at 12,20 element Object cycle 3 p1 cp437:0xDB under Empty color 0x00
     oop
 @brick
 #end
