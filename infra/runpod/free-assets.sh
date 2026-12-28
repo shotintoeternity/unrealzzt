@@ -9,9 +9,11 @@
 # separate alpha map are joined into one PNG first, since the glTF's JPEG
 # colour has no alpha.
 set -eu
-REPO=${1:-$HOME/work/unrealzzt}
-P=$REPO/UnrealZZT
-F=$HOME/work/free
+# Runs on the pod, or on Windows under Git Bash.
+# FETCH_ONLY=1 stops before the import, which needs the editor.
+[ $# -gt 0 ] && REPO=$1
+. "$(dirname "$0")/../asset-env.sh"
+F=$ASSETS/free
 mkdir -p $F/src $F/out
 API=https://api.polyhaven.com
 
@@ -26,7 +28,7 @@ for t in $TEXTURES; do
 	mkdir -p $F/out/textures
 	curl -sf $API/files/$t > $F/src/$t.json
 	for map in Diffuse nor_dx arm; do
-		url=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["2k"]["jpg"]["url"])' $F/src/$t.json $map)
+		url=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["2k"]["jpg"]["url"])' $F/src/$t.json $map | tr -d '\r')
 		fetch "$url" "$F/out/textures/$(basename "$url")"
 	done
 done
@@ -35,7 +37,7 @@ for m in $MODELS; do
 	d=$F/src/$m
 	mkdir -p $d/textures
 	curl -sf $API/files/$m > $d/files.json
-	python3 - "$d" "$m" <<'PYEOF'
+	"$PY" - "$d" "$m" <<'PYEOF'
 import json, os, sys, urllib.request
 d, asset = sys.argv[1], sys.argv[2]
 files = json.load(open(os.path.join(d, "files.json")))
@@ -56,7 +58,7 @@ PYEOF
 done
 
 # Each model's materials, with the textures each uses, for the importer.
-python3 - "$F" $MODELS <<'PYEOF'
+"$PY" - "$F" $MODELS <<'PYEOF'
 import json, os, shutil, sys
 from PIL import Image
 F, models = sys.argv[1], sys.argv[2:]
@@ -98,17 +100,13 @@ json.dump(out, open(os.path.join(F, "out", "models.json"), "w"), indent=1)
 PYEOF
 
 # One mesh per model, its parts joined, written as FBX.
-B=$HOME/work/models/blender/blender
-if [ ! -x $B ]; then
-	curl -sfL -o /tmp/blender.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
-	mkdir -p $HOME/work/models/blender && tar -xJf /tmp/blender.tar.xz -C $HOME/work/models/blender --strip-components=1
-fi
 for v in $VARIANTS; do
 	m=${v%%:*}; n=${v#*:}
-	[ -s $F/out/models/$m/$n.fbx ] || $B -b --python $REPO/tools/gltf_to_fbx.py -- "$F/src/$m/$m.gltf" "$F/out/models/$m/$n.fbx" $n > $F/out/$n-blender.log 2>&1
+	[ -s $F/out/models/$m/$n.fbx ] || "$BLENDER" -b --python $REPO/tools/gltf_to_fbx.py -- "$F/src/$m/$m.gltf" "$F/out/models/$m/$n.fbx" $n > $F/out/$n-blender.log 2>&1
 done
 
-$HOME/UE_5.5/Engine/Binaries/Linux/UnrealEditor-Cmd $P/UnrealZZT.uproject -run=pythonscript \
+[ -n "${FETCH_ONLY:-}" ] && { ls $F/out/textures | wc -l; ls $F/out/models/*/*.fbx; exit 0; }
+"$EDITOR_CMD" $P/UnrealZZT.uproject -run=pythonscript \
 	-script="$REPO/tools/import_free.py $F/out" -unattended -nullrhi -nosplash -stdout > $F/import.log 2>&1 || true
 grep -E "ZZT:|Error" $F/import.log | tail -40
 ls $P/Content/Free/Models $P/Content/Free/Textures | head -80

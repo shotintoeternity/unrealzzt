@@ -2,7 +2,7 @@
 
 Run inside the editor, headless:
 
-    UnrealEditor-Cmd UnrealZZT.uproject -run=pythonscript -script=tools/make_view3d_lit_material.py -unattended -nullrhi
+    UnrealEditor-Cmd UnrealZZT.uproject -run=pythonscript -script=tools/make_view3d_lit_material.py -unattended -AllowCommandletRendering
 
 The same vertex layout as M_View3D (make_view3d_material.py): the glyph at UV0
 in the Zeta EGA atlas, fg in UV1.xy and UV2.x, bg in UV2.y and UV3.xy (linear,

@@ -2,7 +2,7 @@
 
 Run inside the editor, headless:
 
-    UnrealEditor-Cmd UnrealZZT.uproject -run=pythonscript -script=tools/make_real_material.py -unattended -nullrhi
+    UnrealEditor-Cmd UnrealZZT.uproject -run=pythonscript -script=tools/make_real_material.py -unattended -AllowCommandletRendering
 
 Every photoreal surface is an instance of this one material with its own
 textures (the engine's Starter Content: brick, stone, cobbles, wood, metal):

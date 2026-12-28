@@ -129,7 +129,12 @@ def nature_material():
     mel.connect_material_property(arm, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
     mel.connect_material_property(arm, "G", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.connect_material_property(arm, "B", unreal.MaterialProperty.MP_METALLIC)
-    mel.recompile_material(mat)
+    try:
+        mel.recompile_material(mat)
+    except RuntimeError as why:
+        # Without a renderer 5.9 refuses; the material then compiles when it
+        # is first drawn.
+        unreal.log_warning("ZZT: not compiled here: %s" % why)
     eal.save_asset(full, only_if_is_dirty=False)
     return mat
 
@@ -196,7 +201,12 @@ for asset, mats in sorted(models.items()):
         if any(spec.get("masked") for spec in mats.values()):
             # Leaves and needles: Nanite keeps their area as it simplifies,
             # rather than thinning them away to bare twigs at a distance.
-            nanite.set_editor_property("preserve_area", True)
+            # Keeps thin leaves from thinning away with distance. 5.7 turned the
+            # flag into a choice.
+            if hasattr(unreal, "NaniteShapePreservation"):
+                nanite.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+            else:
+                nanite.set_editor_property("preserve_area", True)
         mesh.set_editor_property("nanite_settings", nanite)
         eal.save_loaded_asset(mesh, False)
         box = mesh.get_bounding_box()

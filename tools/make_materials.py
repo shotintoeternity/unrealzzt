@@ -1,6 +1,6 @@
 """Create every generated material in one headless editor run.
 
-    UnrealEditor-Cmd UnrealZZT.uproject -run=pythonscript -script=tools/make_materials.py -unattended -nullrhi
+    UnrealEditor-Cmd UnrealZZT.uproject -run=pythonscript -script=tools/make_materials.py -unattended -AllowCommandletRendering
 
 Each script below makes one asset under /Game/ZZT; starting the editor takes
 longer than any of them, so they share a run.

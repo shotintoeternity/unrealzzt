@@ -2,7 +2,7 @@
 
 Run inside the editor, headless:
 
-    UnrealEditor-Cmd UnrealZZT.uproject -run=pythonscript -script=tools/make_view3d_material.py -unattended -nullrhi
+    UnrealEditor-Cmd UnrealZZT.uproject -run=pythonscript -script=tools/make_view3d_material.py -unattended -AllowCommandletRendering
 
 A translation of zztmmo's FRAGMENT shader (engine/web/src/view3d/scene.ts):
 

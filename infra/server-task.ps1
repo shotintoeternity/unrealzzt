@@ -26,11 +26,12 @@ switch ($Action) {
         Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
         # The flags of run-server.cmd, with the address above.
         $command = "zzt-server.exe -addr $addr -world TOWN -worlds . -help help -web web -saves `"`" -autosave 0 > $log 2>&1"
-        $action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c $command" -WorkingDirectory $dir
+        # Not $action: names ignore case, so that would be the parameter above.
+        $run = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c $command" -WorkingDirectory $dir
         $trigger = New-ScheduledTaskTrigger -AtStartup
         $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
         $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries
-        Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
+        Register-ScheduledTask -TaskName $name -Action $run -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
         Start-ScheduledTask -TaskName $name
         Write-Output "installed and started $name on $addr"
     }
