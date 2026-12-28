@@ -70,25 +70,6 @@ namespace
 		return FVector(C.R, C.G, C.B);
 	}
 
-	// The EGA colour nearest a display colour (0..1 sRGB), for a roster
-	// colour on a prop whose finishes come in the sixteen.
-	uint8 NearestEga(const FVector& Display)
-	{
-		uint8 Best = 0;
-		double BestDistance = TNumericLimits<double>::Max();
-		for (uint8 I = 0; I < 16; ++I)
-		{
-			const FVector E(((RealEga[I] >> 16) & 0xFF) / 255.0, ((RealEga[I] >> 8) & 0xFF) / 255.0, (RealEga[I] & 0xFF) / 255.0);
-			const double Distance = FVector::DistSquared(E, Display);
-			if (Distance < BestDistance)
-			{
-				BestDistance = Distance;
-				Best = I;
-			}
-		}
-		return Best;
-	}
-
 	const TCHAR* Starter = TEXT("/Game/StarterContent");
 
 	struct FSurfaceSpec
@@ -838,7 +819,9 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		}
 		else
 		{
-			Ground(Cell.Element != Zzt::Player && !bLettering);
+			// A smiley's background is its tile's, not the floor's.
+			const bool bSmiley = Cell.Element == Zzt::Object && (Cell.Ch == 0x01 || Cell.Ch == 0x02);
+			Ground(Cell.Element != Zzt::Player && !bSmiley && !bLettering);
 		}
 		const uint8 C = S.Fg;
 		if (bLettering)
@@ -884,24 +867,11 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 		switch (Cell.Element)
 		{
 		case Zzt::Player:
-		{
-			// A player in their colour (the roster's, or the
-			// smiley's background), hidden from its own first-person eyes.
-			if (X == HiddenX && Y == HiddenY)
-			{
-				return true;
-			}
-			uint8 Piece = S.Bg;
-			if (const FVector* Chosen = Tints.Find(Y * Zzt::BoardWidth + X))
-			{
-				Piece = NearestEga(*Chosen);
-			}
-			// A person in that colour, as every face on the board is, standing
-			// in a faint ring of it that marks a player.
-			Person(Piece, ERealFinish::Gloss);
-			Prop(ERealMesh::Torus, ERealFinish::Orb, Piece, Middle, FVector(70.f, 70.f, 4.f));
-			return true;
-		}
+			// A player is the smiley itself: the glyph white on blue, or on
+			// the colour that player picked, any hex and not only the
+			// sixteen. The glyph card draws it, turned to the viewer, and
+			// leaves it out of its own first-person view.
+			return false;
 		case Zzt::Gem:
 			// A crystal: two pyramids base to base.
 			Prop(ERealMesh::Pyramid, ERealFinish::Crystal, C, Middle + FVector(0.f, 0.f, 40.f), FVector(54.f, 54.f, 40.f), FRotator(0.f, Turn, 0.f));
@@ -1214,6 +1184,9 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 				return true;
 			case 0x01:
 			case 0x02:
+				// A smiley is a person as ZZT draws one, so it stands as its
+				// own glyph in its own colours, as a player does.
+				return false;
 			case 0x0B:
 			case 0x0C:
 			case 0xEA:
@@ -1339,7 +1312,7 @@ bool AZztView3D::RealCell(int32 X, int32 Y, const FZztCellShape& S, const FZztCe
 			}
 		}
 		default:
-			// Players' cards aside, the rest stand as glyph cards.
+			// The rest stand as glyph cards.
 			return false;
 		}
 	}
