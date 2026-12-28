@@ -68,6 +68,8 @@ public:
 	// M: the flat DOS look, the diorama (lit glyphs), then true photoreal
 	// (real surfaces and things), and round again.
 	void CycleLook();
+	// The isometric camera stands far off, past where shadows usually stop.
+	void SetFarCamera(bool bFar);
 	bool IsPhotoreal() const { return bPhotoreal; }
 	bool IsReal() const { return bReal; }
 
@@ -248,6 +250,8 @@ private:
 	bool bPhotoreal = false;
 	// True photoreal: real surfaces and things instead of glyphs.
 	bool bReal = false;
+	// The renderer's own shadow bias, once it has been read.
+	float NearShadowBias = -1.f;
 	void ApplyPhotoreal(bool bOn);
 	void ApplyLook(int32 Look);
 	bool bOnTitle = false;

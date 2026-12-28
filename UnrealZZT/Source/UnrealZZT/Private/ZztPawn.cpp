@@ -12,6 +12,8 @@
 #include "ZztGameMode.h"
 #include "ZztProtocol.h"
 #include "ZztView3D.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
 
 AZztPawn::AZztPawn()
 {
@@ -72,8 +74,64 @@ bool AZztPawn::AtEyeLevel() const
 	return Rig.Mode == EZztViewMode::World && Rig.IsFirstPerson() && !Rig.bGhost && !Rig.bIsometric;
 }
 
+#if !UE_BUILD_SHIPPING
+void AZztPawn::PictureTour()
+{
+	// -ZztPictures=<folder> photographs the board from each view, then quits.
+	static FString Folder;
+	static const bool bWanted = FParse::Value(FCommandLine::Get(), TEXT("ZztPictures="), Folder);
+	const AZztGameMode* Mode = GetMode();
+	if (!bWanted || !Mode || !Mode->GetConnection() || Mode->GetConnection()->GetMyX() <= 0)
+	{
+		return;
+	}
+	const TCHAR* Names[] = {TEXT("first"), TEXT("orbit"), TEXT("near"), TEXT("iso")};
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (TourStep < 0)
+	{
+		// The first picture waits for shaders to finish compiling.
+		TourStep = 0;
+		TourNext = Now + 12.0;
+		Rig.SetMode(EZztViewMode::World);
+	}
+	if (Now < TourNext)
+	{
+		return;
+	}
+	if (TourStep == UE_ARRAY_COUNT(Names))
+	{
+		FPlatformMisc::RequestExit(false);
+		return;
+	}
+	FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder, FString(Names[TourStep]) + TEXT(".png")), true, false);
+	++TourStep;
+	TourNext = Now + 4.0;
+	bTourMove = true;
+}
+#endif
+
 void AZztPawn::Tick(float DeltaSeconds)
 {
+#if !UE_BUILD_SHIPPING
+	// The view moves on the frame after its picture was asked for.
+	if (bTourMove && !FScreenshotRequest::IsScreenshotRequested())
+	{
+		bTourMove = false;
+		if (TourStep == 1)
+		{
+			Rig.StandUp();
+		}
+		else if (TourStep == 2)
+		{
+			Rig.Zoom(-100.f);
+		}
+		else if (TourStep == 3)
+		{
+			Rig.ToggleIsometric();
+		}
+	}
+	PictureTour();
+#endif
 	if (AZztGameMode* TextMode = GetMode())
 	{
 		if (AZztView3D* TextView = TextMode->GetView())
@@ -171,6 +229,7 @@ void AZztPawn::Tick(float DeltaSeconds)
 		float FogFar = 0.f;
 		Rig.Fog(FogNear, FogFar);
 		Mode->GetView()->SetFog(FogNear, FogFar);
+		Mode->SetFarCamera(Rig.bIsometric && Rig.Mode == EZztViewMode::World);
 		// Your own card is only in the way when you are behind your own eyes.
 		const UZztConnection* Connection = Mode->GetConnection();
 		if (AtEyeLevel() && Connection && Connection->GetMyX() > 0)
@@ -492,9 +551,9 @@ void AZztPawn::ReleaseLookKey(uint16 EyeWalkBit)
 void AZztPawn::ShowZoomHint()
 {
 	AZztGameMode* Mode = GetMode();
-	if (Mode && !Mode->IsOnTitle() && Rig.Mode == EZztViewMode::World)
+	if (Mode && !Mode->IsOnTitle() && Rig.Mode == EZztViewMode::World && Rig.bIsometric)
 	{
-		Mode->TryShowHint(Rig.bIsometric ? TEXT("zoomIso") : TEXT("zoom"));
+		Mode->TryShowHint(TEXT("zoomIso"));
 	}
 }
 

@@ -148,15 +148,14 @@ void AZztView3D::FQuads::Quad(const FVector (&Points)[4], uint8 Glyph, const FVe
 	const FVector BgLin = ToLinear(Bg * FaceShade);
 	const int32 Base = Positions.Num();
 	// The face's frame for the lit look: the tangent runs along the glyph's
-	// U (left to right), the bitangent down its V. The normal must agree with
-	// the triangles' winding (0, 2, 1), which is what the renderer calls the
-	// front: a two-sided material turns the normal round on a face it sees
-	// from behind, so a normal against the winding lights every face as if
-	// from inside the block.
+	// U (left to right), the bitangent down its V, and the normal points out
+	// of the block, at whoever can read the glyph, as RealQuads' normals do.
+	// Turned the other way, floors and the tops of walls are lit from below
+	// and go black under the sun.
 	const FVector P0 = AZztView3D::ToUnreal(Points[0]);
 	const FVector Tangent = (AZztView3D::ToUnreal(Points[1]) - P0).GetSafeNormal();
 	const FVector Bitangent = (AZztView3D::ToUnreal(Points[3]) - P0).GetSafeNormal();
-	const FVector Normal = (FVector::CrossProduct(Bitangent, Tangent).GetSafeNormal() + NormalBias).GetSafeNormal();
+	const FVector Normal = (FVector::CrossProduct(Tangent, Bitangent).GetSafeNormal() + NormalBias).GetSafeNormal();
 	for (int32 I = 0; I < 4; ++I)
 	{
 		Positions.Add(AZztView3D::ToUnreal(Points[I]));
@@ -256,6 +255,8 @@ void AZztView3D::BeginPlay()
 		// light enough for shadows and bounced colour to show on it.
 		LitMaterial->SetScalarParameterValue(TEXT("InkGlow"), 0.06f);
 		LitMaterial->SetScalarParameterValue(TEXT("MinAlbedo"), 0.09f);
+		// Matt ground: a glossy floor goes white where it mirrors the sun.
+		LitMaterial->SetScalarParameterValue(TEXT("GroundRoughness"), 0.85f);
 	}
 }
 

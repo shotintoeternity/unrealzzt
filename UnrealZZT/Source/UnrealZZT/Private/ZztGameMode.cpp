@@ -109,6 +109,8 @@ void AZztGameMode::StartPlay()
 	{
 		StoredLook = 2;
 	}
+	// -ZztLook=0, 1 or 2 opens in that look whatever was saved.
+	FParse::Value(FCommandLine::Get(), TEXT("ZztLook="), StoredLook);
 	ApplyLook(StoredLook);
 
 	// The PC speaker, playing for the whole session.
@@ -186,10 +188,15 @@ namespace
 	// The photoreal light: a late-afternoon sun, the sky's fill, and the
 	// exposure that puts a sunlit white face near white.
 	constexpr float SunLux = 6.f;
+	// How far from the camera shadows are drawn, in centimetres: across a
+	// board, and out to one seen from the isometric camera.
+	constexpr float ShadowDistance = 12000.f;
+	constexpr float FarShadowDistance = 220000.f;
+	constexpr float FarShadowBias = 6.f;
 	constexpr float SkyIntensity = 2.f;
 	// True photoreal fills its shade more: its exposure is lower.
 	constexpr float RealSkyIntensity = 5.f;
-	constexpr float PhotorealExposureBias = 1.5f;
+	TAutoConsoleVariable<float> CVarDioramaExposure(TEXT("zzt.DioramaExposure"), 0.5f, TEXT("The diorama's exposure bias, in stops; read when the look changes."));
 	// True photoreal's textures are far lighter than the EGA colours the
 	// diorama is exposed for.
 	constexpr float RealExposureBias = 0.2f;
@@ -213,7 +220,18 @@ void AZztGameMode::ApplyLook(int32 Look)
 	}
 	if (Picture)
 	{
-		Picture->Settings.AutoExposureBias = bReal ? RealExposureBias : bPhotoreal ? PhotorealExposureBias : 0.f;
+		Picture->Settings.AutoExposureBias = bReal ? RealExposureBias : bPhotoreal ? CVarDioramaExposure.GetValueOnGameThread() : 0.f;
+	}
+	// The diorama is a model on a table: no weather between it and the eye.
+	// The isometric camera stands far enough off for haze to cover the board.
+	if (HeightFog)
+	{
+		HeightFog->SetActorHiddenInGame(!bReal);
+		HeightFog->GetComponent()->SetVisibility(bReal);
+	}
+	if (Atmosphere)
+	{
+		Atmosphere->GetComponent()->SetAerialPespectiveViewDistanceScale(bReal ? 1.f : 0.f);
 	}
 	// True photoreal has a sky with weather in it: the engine's own
 	// volumetric clouds, lit by the sun and the atmosphere.
@@ -235,6 +253,27 @@ void AZztGameMode::ApplyLook(int32 Look)
 	{
 		Clouds->SetActorHiddenInGame(!bReal);
 		Clouds->GetRootComponent()->SetVisibility(bReal, true);
+	}
+}
+
+void AZztGameMode::SetFarCamera(bool bFar)
+{
+	UDirectionalLightComponent* L = Sun ? Cast<UDirectionalLightComponent>(Sun->GetLightComponent()) : nullptr;
+	const float Wanted = bFar && !bReal ? FarShadowDistance : ShadowDistance;
+	if (!L || L->DynamicShadowDistanceMovableLight == Wanted)
+	{
+		return;
+	}
+	L->SetDynamicShadowDistanceMovableLight(Wanted);
+	// From that far off a shadow texel is coarse enough for the floor to
+	// shadow itself in stripes; a larger bias lifts it clear.
+	if (IConsoleVariable* Bias = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.NormalBias")))
+	{
+		if (NearShadowBias < 0.f)
+		{
+			NearShadowBias = Bias->GetFloat();
+		}
+		Bias->Set(Wanted == FarShadowDistance ? FarShadowBias : NearShadowBias, ECVF_SetByCode);
 	}
 }
 
@@ -265,7 +304,7 @@ void AZztGameMode::ApplyPhotoreal(bool bOn)
 			L->SetLightColor(FLinearColor(1.f, 0.95f, 0.86f));
 			L->SetAtmosphereSunLight(true);
 			L->SetCastShadows(true);
-			L->SetDynamicShadowDistanceMovableLight(12000.f);
+			L->SetDynamicShadowDistanceMovableLight(ShadowDistance);
 			L->SetDynamicShadowCascades(4);
 		}
 		Atmosphere = World->SpawnActor<ASkyAtmosphere>(ASkyAtmosphere::StaticClass(), FTransform::Identity, Params);
@@ -317,7 +356,7 @@ void AZztGameMode::ApplyPhotoreal(bool bOn)
 		P.ToneCurveAmount = bOn ? 1.f : 0.f;
 		// The flat look's EGA values are exact at no exposure bias; the lit
 		// look is a photograph, exposed for its sunlit faces.
-		P.AutoExposureBias = bOn ? PhotorealExposureBias : 0.f;
+		P.AutoExposureBias = bOn ? CVarDioramaExposure.GetValueOnGameThread() : 0.f;
 		P.BloomIntensity = bOn ? 0.45f : 0.f;
 		P.VignetteIntensity = bOn ? 0.3f : 0.f;
 		P.bOverride_AmbientOcclusionIntensity = bOn;
@@ -899,7 +938,6 @@ void AZztGameMode::TryShowHint(const FString& Key)
 		{TEXT("death"), TEXT("You respawn. Your things stay yours.")},
 		{TEXT("chat"), TEXT("C opens chat. Someone just spoke.")},
 		// This client's own, not the browser's.
-		{TEXT("zoom"), TEXT("The mouse wheel zooms: roll back to step out of your eyes")},
 		{TEXT("zoomIso"), TEXT("The mouse wheel zooms, and so do + and -")},
 	};
 	if (const FString* Text = Hints.Find(Key))

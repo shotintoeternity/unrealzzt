@@ -36,7 +36,13 @@ private:
 	class AZztGameMode* GetMode() const;
 	bool PromptHasKeys() const;
 
-	// Says once, in each kind of 3D view, that the wheel zooms.
+#if !UE_BUILD_SHIPPING
+	void PictureTour();
+	int32 TourStep = -1;
+	double TourNext = 0.0;
+	bool bTourMove = false;
+#endif
+	// Says once, in the isometric view, that the wheel zooms.
 	void ShowZoomHint();
 	void PressCommandKey(uint8 Key);
 	void Press(uint16 Bit);
