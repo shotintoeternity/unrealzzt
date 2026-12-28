@@ -96,6 +96,7 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 	PendingWorld = World;
 	bEditorSocket = false;
 	bVersionChecked = false;
+	bJoined = false;
 
 	FWebSocketsModule& Module = FModuleManager::LoadModuleChecked<FWebSocketsModule>(TEXT("WebSockets"));
 	Socket = Module.CreateWebSocket(Url, TEXT(""));
@@ -107,7 +108,10 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 		if (UZztConnection* Self = WeakThis.Get())
 		{
 			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
-			Self->Socket->Send(ZztProtocol::JoinMessage(Self->PendingName, Self->PlayerColor));
+			Self->ReconnectAttempt = 0;
+			// The held keys are the new socket's to hear about.
+			Self->LastKeymask = 0;
+			Self->Socket->Send(ZztProtocol::JoinMessage(Self->PendingName, Self->PlayerColor, Self->ResumeTokens.FindRef(Self->PendingWorld)));
 			Self->OnStatus.Broadcast(TEXT("connected"));
 		}
 	});
@@ -117,6 +121,7 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 		{
 			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
 			Self->OnStatus.Broadcast(FString::Printf(TEXT("connection error: %s"), *Error));
+			Self->Lost(TEXT("Connection error"));
 		}
 	});
 	Socket->OnClosed().AddLambda([WeakThis](int32 Code, const FString& Reason, bool bWasClean)
@@ -125,6 +130,7 @@ void UZztConnection::Connect(const FString& PlayerName, const FString& World)
 		{
 			TGuardValue<int32> Dispatching(Self->DispatchDepth, Self->DispatchDepth + 1);
 			Self->OnStatus.Broadcast(FString::Printf(TEXT("closed %d: %s"), Code, *Reason));
+			Self->Lost(TEXT("Disconnected"));
 		}
 	});
 	Socket->OnMessage().AddLambda([WeakThis](const FString& Message)
@@ -204,6 +210,27 @@ void UZztConnection::HandleMessage(const FString& Message)
 	if (!ZztProtocol::ParseFrame(Message, Frame, Type))
 	{
 		return;
+	}
+	if (ZztProtocol::IsJoinRefusal(Frame, bJoined))
+	{
+		// Asking again would be refused again, about twice a second.
+		const FZztProtocolEvent Refusal = Frame.Events[0];
+		Reset();
+		OnRefused.Broadcast(Refusal.Title, Refusal.Lines);
+		return;
+	}
+	if (Frame.bSnapshot)
+	{
+		bJoined = true;
+		Notice.Reset();
+		if (!Frame.WorldName.IsEmpty())
+		{
+			PendingWorld = Frame.WorldName;
+		}
+		if (!Frame.ResumeToken.IsEmpty())
+		{
+			ResumeTokens.Add(PendingWorld, Frame.ResumeToken);
+		}
 	}
 	// Said once a connection, on the snapshot a join is answered with.
 	if (Frame.bSnapshot && !bVersionChecked)
@@ -327,9 +354,34 @@ void UZztConnection::Rejoin()
 	Connect(Name, World);
 }
 
+void UZztConnection::Lost(const FString& Reason)
+{
+	// The socket's other callback, and any late message, are no longer wanted.
+	Close();
+	Notice = Reason;
+	const int32 Generation = SocketGeneration;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, Generation](float)
+	{
+		if (Generation == SocketGeneration)
+		{
+			const FString Name = PendingName;
+			const FString World = PendingWorld;
+			Connect(Name, World);
+		}
+		return false;
+	}), ZztProtocol::ReconnectDelay(ReconnectAttempt++));
+}
+
+void UZztConnection::ForgetRun()
+{
+	ResumeTokens.Remove(PendingWorld);
+}
+
 void UZztConnection::Reset()
 {
 	Close();
+	Notice.Reset();
+	ReconnectAttempt = 0;
 	bEditorSocket = false;
 	PlayerId = 0;
 	MyStatId = -1;
@@ -345,6 +397,7 @@ bool UZztConnection::IsConnected() const
 
 void UZztConnection::Close()
 {
+	++SocketGeneration;
 	if (Socket.IsValid())
 	{
 		Socket->OnConnected().Clear();

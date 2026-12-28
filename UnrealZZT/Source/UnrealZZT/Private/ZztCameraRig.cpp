@@ -212,10 +212,11 @@ FZztCameraPose FZztCameraRig::Update(float DeltaSeconds, float PlayerX, float Pl
 			// from the south-east; each quarter turns the eye 90 degrees west.
 			const float K = bSnapNext ? 1.f : 1.f - FMath::Exp(-DeltaSeconds * 8.f);
 			IsoYaw = LerpAngle(IsoYaw, PI / 4.f - IsoQuarter * PI / 2.f, K);
+			DrawnIsoWidth = FMath::Lerp(DrawnIsoWidth, IsoWidth, K);
 			FVector Goal = bGhost ? GhostAt : FVector(PlayerX, 0.f, PlayerZ);
 			// Past the board's own size there is nothing to follow.
-			const float HalfW = FMath::Min(IsoWidth * 0.5f, BoardW / 2.f);
-			const float HalfD = FMath::Min(IsoWidth * 0.32f, BoardD / 2.f);
+			const float HalfW = FMath::Min(DrawnIsoWidth * 0.5f, BoardW / 2.f);
+			const float HalfD = FMath::Min(DrawnIsoWidth * 0.32f, BoardD / 2.f);
 			Goal.X = FMath::Clamp(Goal.X, HalfW, BoardW - HalfW);
 			Goal.Z = FMath::Clamp(Goal.Z, HalfD, BoardD - HalfD);
 			IsoTarget = bSnapNext ? Goal : FMath::Lerp(IsoTarget, Goal, K);
@@ -223,7 +224,7 @@ FZztCameraPose FZztCameraRig::Update(float DeltaSeconds, float PlayerX, float Pl
 			const float Elev = FMath::DegreesToRadians(35.264f);
 			Pose.Look = IsoTarget;
 			Pose.Eye = IsoTarget + FVector(FMath::Sin(IsoYaw) * FMath::Cos(Elev), FMath::Sin(Elev), FMath::Cos(IsoYaw) * FMath::Cos(Elev)) * Far;
-			Pose.OrthoWidth = IsoWidth;
+			Pose.OrthoWidth = DrawnIsoWidth;
 		}
 		else
 		{
@@ -239,6 +240,7 @@ FZztCameraPose FZztCameraRig::Update(float DeltaSeconds, float PlayerX, float Pl
 
 	const float K = bSnapNext ? 1.f : 1.f - FMath::Exp(-DeltaSeconds * 10.f);
 	const float TurnK = bSnapNext ? 1.f : 1.f - FMath::Exp(-DeltaSeconds * 12.f);
+	DrawnDist = FMath::Lerp(DrawnDist, Dist, K);
 	const float GoalBlend = bFirstPerson ? 1.f : 0.f;
 	if (bSnapNext)
 	{
@@ -260,14 +262,14 @@ FZztCameraPose FZztCameraRig::Update(float DeltaSeconds, float PlayerX, float Pl
 	FVector Goal = bGhost ? GhostAt : FVector(PlayerX, 0.f, PlayerZ);
 	if (!bGhost && !bFirstPerson)
 	{
-		ClampTarget(Goal, Dist);
+		ClampTarget(Goal, DrawnDist);
 	}
 	Target = FMath::Lerp(Target, Goal, bGhost ? 1.f : K);
 
 	const FVector OrbitEye(
-		Target.X - FMath::Sin(Yaw) * FMath::Cos(Pitch) * Dist,
-		FMath::Sin(Pitch) * Dist,
-		Target.Z + FMath::Cos(Yaw) * FMath::Cos(Pitch) * Dist);
+		Target.X - FMath::Sin(Yaw) * FMath::Cos(Pitch) * DrawnDist,
+		FMath::Sin(Pitch) * DrawnDist,
+		Target.Z + FMath::Cos(Yaw) * FMath::Cos(Pitch) * DrawnDist);
 	const FVector OrbitLook(Target.X, 0.6f, Target.Z);
 	const FVector FirstEye(Target.X, EyeHeight, Target.Z);
 	// The -0.03 is the horizon: a head looks very slightly down.

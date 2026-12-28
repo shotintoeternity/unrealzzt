@@ -73,6 +73,9 @@ public:
 	EZztViewMode Cycle();
 	// F: into your own square, or back out to where you were.
 	void StandUp() { bFirstPerson = !bFirstPerson; }
+	// How far one notch of the wheel zooms, as a Zoom delta: about an eighth of
+	// the distance, which the view then glides to.
+	static constexpr float WheelNotch = 30.f;
 	// One wheel event; positive pulls out. Returns whether first person changed.
 	bool Zoom(float Delta);
 	void Turn(int32 Steps);
@@ -95,6 +98,9 @@ public:
 
 private:
 	float Dist = OrbitDefault;
+	// The distance and the isometric frame as drawn, gliding to Dist and IsoWidth.
+	float DrawnDist = OrbitDefault;
+	float DrawnIsoWidth = IsoWidthDefault;
 	bool bFirstPerson = false;
 	float Yaw = 0.f;
 	float Pitch = 1.12f;

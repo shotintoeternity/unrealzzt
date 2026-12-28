@@ -246,6 +246,7 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 		BodyPosition(X, Z);
 		Rig.SetGhost(false, X, Z);
 		Rig.Cycle();
+		ShowZoomHint();
 		PushKeymask();
 	};
 	BindPressed(PlayerInputComponent, EKeys::V, Cycle);
@@ -291,6 +292,7 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 			Rig.Cycle();
 		}
 		Rig.ToggleIsometric();
+		ShowZoomHint();
 		PushKeymask();
 	});
 	// The isometric view turns in quarter turns.
@@ -317,11 +319,11 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	};
 	for (const FKey& Key : {EKeys::Equals, EKeys::Add})
 	{
-		BindPressed(PlayerInputComponent, Key, [ZoomIso]() { ZoomIso(-60.f); }, true);
+		BindPressed(PlayerInputComponent, Key, [ZoomIso]() { ZoomIso(-FZztCameraRig::WheelNotch); }, true);
 	}
 	for (const FKey& Key : {EKeys::Hyphen, EKeys::Subtract})
 	{
-		BindPressed(PlayerInputComponent, Key, [ZoomIso]() { ZoomIso(60.f); }, true);
+		BindPressed(PlayerInputComponent, Key, [ZoomIso]() { ZoomIso(FZztCameraRig::WheelNotch); }, true);
 	}
 
 	// The command keys (zztmmo keys.ts COMMAND_ACTIONS): T torch, P pause,
@@ -397,10 +399,10 @@ void AZztPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 		}
 	});
 
-	// The wheel moves along zoom.ts's one axis; a wheel notch in a browser is
-	// a delta of about 100, and down pulls out.
-	BindPressed(PlayerInputComponent, EKeys::MouseScrollUp, [this]() { if (Rig.Zoom(-100.f)) { PushKeymask(); } });
-	BindPressed(PlayerInputComponent, EKeys::MouseScrollDown, [this]() { if (Rig.Zoom(100.f)) { PushKeymask(); } });
+	// The wheel moves along zoom.ts's one axis, and down pulls out. A notch in
+	// a browser is a delta of about 100, which jumps too far here.
+	BindPressed(PlayerInputComponent, EKeys::MouseScrollUp, [this]() { if (Rig.Zoom(-FZztCameraRig::WheelNotch)) { PushKeymask(); } });
+	BindPressed(PlayerInputComponent, EKeys::MouseScrollDown, [this]() { if (Rig.Zoom(FZztCameraRig::WheelNotch)) { PushKeymask(); } });
 }
 
 void AZztPawn::BindMask(UInputComponent* Input, const FKey& Key, uint16 Bit)
@@ -487,11 +489,26 @@ void AZztPawn::ReleaseLookKey(uint16 EyeWalkBit)
 	}
 }
 
+void AZztPawn::ShowZoomHint()
+{
+	AZztGameMode* Mode = GetMode();
+	if (Mode && !Mode->IsOnTitle() && Rig.Mode == EZztViewMode::World)
+	{
+		Mode->TryShowHint(Rig.bIsometric ? TEXT("zoomIso") : TEXT("zoom"));
+	}
+}
+
 void AZztPawn::PressCommandKey(uint8 Key)
 {
 	AZztGameMode* Mode = GetMode();
 	if (!Mode || !Mode->GetConnection() || Mode->IsScrollOpen() || PromptHasKeys())
 	{
+		return;
+	}
+	if (!Mode->GetConnection()->GetNotice().IsEmpty() && (Key == 'Q' || Key == ZztProtocol::KeyEscape))
+	{
+		// Quitting is the server's question, and there is no server to ask it.
+		Mode->LeaveToTitle();
 		return;
 	}
 	Mode->GetConnection()->SendCommandKey(Key);

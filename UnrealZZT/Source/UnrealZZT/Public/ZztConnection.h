@@ -12,6 +12,7 @@ class IWebSocket;
 DECLARE_MULTICAST_DELEGATE_OneParam(FZztOnFrame, const FZztFrame&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FZztOnStatus, const FString&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FZztOnEditorMessage, const FString&);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FZztOnRefused, const FString&, const TArray<FString>&);
 
 UCLASS(Config = Game)
 class UNREALZZT_API UZztConnection : public UObject
@@ -69,8 +70,15 @@ public:
 
 	// Joins the same world again with a fresh player.
 	void Rejoin();
-	// Forgets the player, as a socket that has closed for good does.
+	// Forgets the player, as a socket that has closed for good does, and stops
+	// trying to get back in.
 	void Reset();
+	// Leaving on purpose ends the run: the next join is a new player.
+	void ForgetRun();
+
+	// Why there is no connection while one is being tried for again ("" when
+	// nothing is wrong), for the sidebar's bottom row.
+	const FString& GetNotice() const { return Notice; }
 
 	bool IsConnected() const;
 	int64 GetPlayerId() const { return PlayerId; }
@@ -86,6 +94,8 @@ public:
 
 	FZztOnFrame OnFrame;
 	FZztOnStatus OnStatus;
+	// The server would not let this player in, with its reason as a scroll.
+	FZztOnRefused OnRefused;
 	FZztOnEditorMessage OnEditorMessage;
 	// The editor socket closed or never opened; the session outlives it.
 	FSimpleMulticastDelegate OnEditorClosed;
@@ -94,6 +104,18 @@ public:
 
 private:
 	void HandleMessage(const FString& Message);
+	// The play socket dropped or never opened: say so and try again after
+	// resume.ts's backoff, with the token that takes the run up again.
+	void Lost(const FString& Reason);
+	FString Notice;
+	int32 ReconnectAttempt = 0;
+	// Goes up whenever a socket is closed or replaced, so a retry that was
+	// waiting for an earlier one does nothing.
+	int32 SocketGeneration = 0;
+	// This socket has had its first snapshot.
+	bool bJoined = false;
+	// Resume tokens by world, for as long as the game runs.
+	TMap<FString, FString> ResumeTokens;
 
 	TSharedPtr<IWebSocket> Socket;
 	// The engine ticks its sockets by walking a list of them, and runs their

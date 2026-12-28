@@ -209,6 +209,46 @@ bool FZztOutgoingMessages::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZztAnnouncements, "UnrealZZT.Protocol.Announcements", ZZT_TEST_FLAGS)
+bool FZztAnnouncements::RunTest(const FString& Parameters)
+{
+	FString Type;
+	FZztFrame Warning;
+	TestTrue(TEXT("announce parses"), ZztProtocol::ParseFrame(TEXT("{\"type\":\"announce\",\"text\":\"Restarting\",\"seconds\":45}"), Warning, Type));
+	TestTrue(TEXT("is an announcement"), Warning.bHasAnnounce && !Warning.bBoardState && !Warning.bSessionEnded);
+	TestEqual(TEXT("its text"), Warning.AnnounceText, FString(TEXT("Restarting")));
+	TestEqual(TEXT("its seconds"), Warning.AnnounceSeconds, 45);
+	FZztFrame Kick;
+	TestTrue(TEXT("a notice parses"), ZztProtocol::ParseFrame(TEXT("{\"type\":\"moderationNotice\",\"action\":\"kick\",\"text\":\"Out\",\"ended\":true}"), Kick, Type));
+	TestTrue(TEXT("a kick ends the session"), Kick.bHasAnnounce && Kick.bSessionEnded);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FZztReconnecting, "UnrealZZT.Protocol.Reconnecting", ZZT_TEST_FLAGS)
+bool FZztReconnecting::RunTest(const FString& Parameters)
+{
+	// resume.test.mjs: 0.5, 1, 2, 4, 8 and then no longer.
+	TestEqual(TEXT("first retry"), ZztProtocol::ReconnectDelay(0), 0.5f);
+	TestEqual(TEXT("third retry"), ZztProtocol::ReconnectDelay(2), 2.f);
+	TestEqual(TEXT("capped"), ZztProtocol::ReconnectDelay(50), 8.f);
+
+	TestFalse(TEXT("a fresh join names no token"), ZztProtocol::JoinMessage(TEXT("A")).Contains(TEXT("resumeToken")));
+	TestTrue(TEXT("a dropped run's join does"), ZztProtocol::JoinMessage(TEXT("A"), FString(), TEXT("abc")).Contains(TEXT("\"resumeToken\":\"abc\"")));
+	FZztFrame Snapshot;
+	FString Type;
+	if (LoadFrame(*this, TEXT("snapshot.json"), Snapshot, Type))
+	{
+		TestEqual(TEXT("the snapshot's token is kept"), Snapshot.ResumeToken, FString(TEXT("recorded-token")));
+	}
+
+	FZztFrame Refusal;
+	TestTrue(TEXT("a refusal parses"), ZztProtocol::ParseFrame(
+		TEXT("{\"type\":\"event\",\"event\":{\"type\":\"scroll\",\"statId\":-1,\"playerStatId\":-1,\"title\":\"Start crowded\",\"lines\":[\"x\"]}}"), Refusal, Type));
+	TestTrue(TEXT("refused before the snapshot"), ZztProtocol::IsJoinRefusal(Refusal, false));
+	TestFalse(TEXT("an object talking after it"), ZztProtocol::IsJoinRefusal(Refusal, true));
+	return true;
+}
+
 #undef ZZT_TEST_FLAGS
 
 #endif

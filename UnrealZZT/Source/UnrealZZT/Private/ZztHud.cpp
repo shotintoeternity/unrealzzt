@@ -69,6 +69,13 @@ void AZztHud::DrawHUD()
 		DrawPlay(Mode, Pawn, View, Rig, bInWorld, bBlinkOn);
 	}
 	DrawWindows(Mode, bBlinkOn);
+	// main.ts paintOverlay: an announcement sits on the top row in white on
+	// red, on every screen; losing this one is losing your game.
+	const FString Announcement = Mode->GetAnnouncement();
+	if (!Announcement.IsEmpty())
+	{
+		Screen.Write(0, 0, 0x4F, Announcement.Left(FZztTextScreen::BoardCols).RightPad(FZztTextScreen::BoardCols));
+	}
 	DrawCells(Mode, Atlas);
 }
 
@@ -157,6 +164,13 @@ void AZztHud::DrawPlay(const AZztGameMode* Mode, const AZztPawn* Pawn, AZztView3
 				Screen.Set(Connection->GetMyX() - 1, Connection->GetMyY() - 1, ' ', 0x0F);
 			}
 		}
+	}
+	// drawConnectionNotice: the sidebar's bottom row, until the server answers.
+	const UZztConnection* Link = Mode->GetConnection();
+	if (Link && !Link->GetNotice().IsEmpty())
+	{
+		constexpr int32 SidebarCols = FZztTextScreen::Cols - FZztTextScreen::BoardCols;
+		Screen.Write(FZztTextScreen::BoardCols, FZztTextScreen::Rows - 1, 0x1E, (TEXT(" ") + Link->GetNotice()).Left(SidebarCols).RightPad(SidebarCols));
 	}
 	// main.ts paintOverlay: the newest chat line on the board's bottom row.
 	const FString ChatLine = Mode->GetChatLine();

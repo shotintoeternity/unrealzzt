@@ -49,6 +49,8 @@ public:
 	void ShowTitle(const FString& World);
 	void PlayWorld();
 	void LeaveToTitle();
+	// Shows one of the first-time hints, if it has not been seen.
+	void TryShowHint(const FString& Key);
 	void ShowWorlds();
 	const struct FZztWorldSearch& GetWorldSearch() const { return *WorldSearch; }
 	void WorldSearchChar(TCHAR Ch);
@@ -145,6 +147,8 @@ public:
 	// The line to show on the bottom row, or empty: a first-time hint for six
 	// seconds, else the newest chat line for five.
 	FString GetChatLine() const;
+	// The server's announcement while it is to be shown, on every screen.
+	FString GetAnnouncement() const;
 
 private:
 	void SetUpPicture();
@@ -304,7 +308,6 @@ private:
 	TSet<FString> SeenHints;
 	FString HintLine;
 	double HintLineUntil = 0.0;
-	void TryShowHint(const FString& Key);
 	FString PromptMessage;
 	// The outgoing board's cells, the shuffled fill/reveal order (each cell's
 	// position in it), and when the transition started; Start < 0 for none.
@@ -317,6 +320,8 @@ private:
 	FString EntrySuffix;
 	int32 EntryWidth = 8;
 	void AddChatLine(const FString& Line, const FString& From, int64 PlayerId);
+	FString Announcement;
+	double AnnouncementUntil = 0.0;
 	FString ChatLine;
 	double ChatLineUntil = 0.0;
 	// The C that opened the window also arrives as a typed character.

@@ -212,6 +212,19 @@ struct FZztFrame
 	bool bChatOutgoing = false;
 	FString ChatTo;
 
+	// A line for every player that must not be missed: the warning before a
+	// restart ("announce"), or a moderator's action on this player
+	// ("moderationNotice"). bSessionEnded says this player is out.
+	bool bHasAnnounce = false;
+	FString AnnounceText;
+	int32 AnnounceSeconds = 0;
+	bool bSessionEnded = false;
+
+	// On an arrival snapshot: the world joined, and the token that takes this
+	// run up again after a dropped connection.
+	FString WorldName;
+	FString ResumeToken;
+
 	// A one-line answer from the server to a request (blockResult,
 	// privateMessageResult): shown in a window when Show is set.
 	FString ResultType;
@@ -234,8 +247,19 @@ namespace ZztProtocol
 
 	// The first message on the socket. Asks for the semantic fields.
 	// Color is "#rrggbb" or empty for the vanilla player (omitted, as
-	// resume.ts buildJoinMessage omits it).
-	FString JoinMessage(const FString& Name, const FString& Color = FString());
+	// resume.ts buildJoinMessage omits it). ResumeToken takes up a dropped run
+	// and is omitted when empty; the server treats one it does not know as a
+	// fresh join.
+	FString JoinMessage(const FString& Name, const FString& Color = FString(), const FString& ResumeToken = FString());
+
+	// resume.ts reconnectDelay, in seconds: half a second, doubling to eight.
+	// Attempt counts from 0.
+	float ReconnectDelay(int32 Attempt);
+
+	// join_refusal.ts joinRefusalFrom: a refused join is answered with one
+	// scroll that belongs to nobody, before any snapshot. After a snapshot the
+	// same scroll is an object talking to the whole board.
+	bool IsJoinRefusal(const FZztFrame& Frame, bool bJoined);
 
 	// Key is a command byte (such as 'T' to light a torch). The server reads
 	// it only when Keymask is 0 (inputMessageToPlayerInput).

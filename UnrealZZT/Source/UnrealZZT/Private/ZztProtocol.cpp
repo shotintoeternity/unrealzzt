@@ -174,6 +174,8 @@ namespace
 	{
 		Out.bSnapshot = true;
 		Out.Protocol = static_cast<int32>(Num(Obj, TEXT("protocol")));
+		Obj->TryGetStringField(TEXT("world"), Out.WorldName);
+		Obj->TryGetStringField(TEXT("resumeToken"), Out.ResumeToken);
 		Out.BoardId = static_cast<int32>(Num(Obj, TEXT("boardId")));
 		Out.Tick = static_cast<int32>(Num(Obj, TEXT("tick")));
 		const TSharedPtr<FJsonObject>* You = nullptr;
@@ -278,6 +280,16 @@ bool ZztProtocol::ParseFrame(const FString& Json, FZztFrame& Out, FString& OutTy
 		Out.ChatPlayerId = static_cast<int64>(Num(Obj, TEXT("playerId")));
 		return true;
 	}
+	if (OutType == TEXT("announce") || OutType == TEXT("moderationNotice"))
+	{
+		Out.bBoardState = false;
+		Out.bHasAnnounce = true;
+		Obj->TryGetStringField(TEXT("text"), Out.AnnounceText);
+		// main.ts: a notice says no time and is held as if it said 20.
+		Out.AnnounceSeconds = OutType == TEXT("announce") ? static_cast<int32>(Num(Obj, TEXT("seconds"), 60)) : 20;
+		Obj->TryGetBoolField(TEXT("ended"), Out.bSessionEnded);
+		return true;
+	}
 	if (OutType == TEXT("privateMessage"))
 	{
 		Out.bBoardState = false;
@@ -337,7 +349,18 @@ FString ZztProtocol::VersionWarning(int32 ServerVersion)
 	return FString::Printf(TEXT("this server is newer than the game (protocol %d, the game knows %d); look for an update"), ServerVersion, Zzt::ProtocolVersion);
 }
 
-FString ZztProtocol::JoinMessage(const FString& Name, const FString& Color)
+float ZztProtocol::ReconnectDelay(int32 Attempt)
+{
+	return FMath::Min(0.5f * FMath::Pow(2.f, static_cast<float>(FMath::Clamp(Attempt, 0, 16))), 8.f);
+}
+
+bool ZztProtocol::IsJoinRefusal(const FZztFrame& Frame, bool bJoined)
+{
+	return !bJoined && !Frame.bBoardState && Frame.Events.Num() == 1 && Frame.Events[0].Type == TEXT("scroll")
+		&& Frame.Events[0].StatId == -1 && Frame.Events[0].PlayerStatId == -1;
+}
+
+FString ZztProtocol::JoinMessage(const FString& Name, const FString& Color, const FString& ResumeToken)
 {
 	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
 	Obj->SetStringField(TEXT("type"), TEXT("join"));
@@ -345,6 +368,10 @@ FString ZztProtocol::JoinMessage(const FString& Name, const FString& Color)
 	if (!Color.IsEmpty())
 	{
 		Obj->SetStringField(TEXT("color"), Color);
+	}
+	if (!ResumeToken.IsEmpty())
+	{
+		Obj->SetStringField(TEXT("resumeToken"), ResumeToken);
 	}
 	Obj->SetBoolField(TEXT("semantic"), true);
 	return Write(Obj);

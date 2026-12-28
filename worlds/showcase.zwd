@@ -85,7 +85,7 @@ board "Gallery"
   #I.N..K..I..O..P..J..M..L..N..K..I..O..P..J..M..L..N..K..I.#
   #..........................................................#
   #I.O..P..J..M..L..N..K..I..O..P..J..M..L..N..K..I..O..P..J.#
-  #............................@.............................#
+  #......................ggggg.@.............................#
   ############################################################
   end
   legend
@@ -367,7 +367,7 @@ still counts as an attack.
     oop
 A scroll.
     end
-    stat at 52,10 element Bomb cycle 0 p1 0 under Empty color 0x00
+    stat at 52,10 element Bomb cycle 6 p1 0 under Empty color 0x00
     stat at 55,10 element Bomb cycle 0 p1 5 under Empty color 0x00
     stat at 2,10 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
     oop
@@ -378,6 +378,8 @@ $Items
 West to east:
 Ammo, torch, five gems, seven keys,
 energizer, scroll, bomb, lit bomb.
+Touch the first bomb to light it, then
+stand back. The lit one is held still.
 #end
     end
     stat at 25,13 element Passage cycle 0 p3 board "Dark room" under Empty color 0x00
@@ -418,458 +420,458 @@ block, red block, gray solid.
     end
     stat at 4,19 element Object cycle 3 p1 cp437:0x05 under Empty color 0x00
     oop
-@Object, char 5 (hex 05)
+@Object, char 5
 #end
 :touch
-Object, char 5 (hex 05)
+Object, char 5
 #end
     end
     stat at 7,19 element Object cycle 3 p1 cp437:0x06 under Empty color 0x00
     oop
-@Object, char 6 (hex 06)
+@Object, char 6
 #end
 :touch
-Object, char 6 (hex 06)
+Object, char 6
 #end
     end
     stat at 10,19 element Object cycle 3 p1 cp437:0x03 under Empty color 0x00
     oop
-@Object, char 3 (hex 03)
+@Object, char 3
 #end
 :touch
-Object, char 3 (hex 03)
+Object, char 3
 #end
     end
     stat at 13,19 element Object cycle 3 p1 cp437:0x04 under Empty color 0x00
     oop
-@Object, char 4 (hex 04)
+@Object, char 4
 #end
 :touch
-Object, char 4 (hex 04)
+Object, char 4
 #end
     end
     stat at 16,19 element Object cycle 3 p1 cp437:0x07 under Empty color 0x00
     oop
-@Object, char 7 (hex 07)
+@Object, char 7
 #end
 :touch
-Object, char 7 (hex 07)
+Object, char 7
 #end
     end
     stat at 19,19 element Object cycle 3 p1 cp437:0xF9 under Empty color 0x00
     oop
-@Object, char 249 (hex F9)
+@Object, char 249
 #end
 :touch
-Object, char 249 (hex F9)
+Object, char 249
 #end
     end
     stat at 22,19 element Object cycle 3 p1 cp437:0xFA under Empty color 0x00
     oop
-@Object, char 250 (hex FA)
+@Object, char 250
 #end
 :touch
-Object, char 250 (hex FA)
+Object, char 250
 #end
     end
     stat at 25,19 element Object cycle 3 p1 cp437:0x09 under Empty color 0x00
     oop
-@Object, char 9 (hex 09)
+@Object, char 9
 #end
 :touch
-Object, char 9 (hex 09)
+Object, char 9
 #end
     end
     stat at 28,19 element Object cycle 3 p1 cp437:0x08 under Empty color 0x00
     oop
-@Object, char 8 (hex 08)
+@Object, char 8
 #end
 :touch
-Object, char 8 (hex 08)
+Object, char 8
 #end
     end
     stat at 31,19 element Object cycle 3 p1 cp437:0x7F under Empty color 0x00
     oop
-@Object, char 127 (hex 7F)
+@Object, char 127
 #end
 :touch
-Object, char 127 (hex 7F)
+Object, char 127
 #end
     end
     stat at 34,19 element Object cycle 3 p1 cp437:0xE3 under Empty color 0x00
     oop
-@Object, char 227 (hex E3)
+@Object, char 227
 #end
 :touch
-Object, char 227 (hex E3)
+Object, char 227
 #end
     end
     stat at 37,19 element Object cycle 3 p1 cp437:0x0F under Empty color 0x00
     oop
-@Object, char 15 (hex 0F)
+@Object, char 15
 #end
 :touch
-Object, char 15 (hex 0F)
+Object, char 15
 #end
     end
     stat at 40,19 element Object cycle 3 p1 cp437:0x10 under Empty color 0x00
     oop
-@Object, char 16 (hex 10)
+@Object, char 16
 #end
 :touch
-Object, char 16 (hex 10)
+Object, char 16
 #end
     end
     stat at 43,19 element Object cycle 3 p1 cp437:0x11 under Empty color 0x00
     oop
-@Object, char 17 (hex 11)
+@Object, char 17
 #end
 :touch
-Object, char 17 (hex 11)
+Object, char 17
 #end
     end
     stat at 46,19 element Object cycle 3 p1 cp437:0x1E under Empty color 0x00
     oop
-@Object, char 30 (hex 1E)
+@Object, char 30
 #end
 :touch
-Object, char 30 (hex 1E)
+Object, char 30
 #end
     end
     stat at 49,19 element Object cycle 3 p1 cp437:0x1F under Empty color 0x00
     oop
-@Object, char 31 (hex 1F)
+@Object, char 31
 #end
 :touch
-Object, char 31 (hex 1F)
+Object, char 31
 #end
     end
     stat at 52,19 element Object cycle 3 p1 cp437:0x18 under Empty color 0x00
     oop
-@Object, char 24 (hex 18)
+@Object, char 24
 #end
 :touch
-Object, char 24 (hex 18)
+Object, char 24
 #end
     end
     stat at 55,19 element Object cycle 3 p1 cp437:0x19 under Empty color 0x00
     oop
-@Object, char 25 (hex 19)
+@Object, char 25
 #end
 :touch
-Object, char 25 (hex 19)
+Object, char 25
 #end
     end
     stat at 58,19 element Object cycle 3 p1 cp437:0x1A under Empty color 0x00
     oop
-@Object, char 26 (hex 1A)
+@Object, char 26
 #end
 :touch
-Object, char 26 (hex 1A)
+Object, char 26
 #end
     end
     stat at 4,21 element Object cycle 3 p1 cp437:0x1B under Empty color 0x00
     oop
-@Object, char 27 (hex 1B)
+@Object, char 27
 #end
 :touch
-Object, char 27 (hex 1B)
+Object, char 27
 #end
     end
     stat at 7,21 element Object cycle 3 p1 cp437:0xDC under Empty color 0x00
     oop
-@Object, char 220 (hex DC)
+@Object, char 220
 #end
 :touch
-Object, char 220 (hex DC)
+Object, char 220
 #end
     end
     stat at 10,21 element Object cycle 3 p1 cp437:0xDF under Empty color 0x00
     oop
-@Object, char 223 (hex DF)
+@Object, char 223
 #end
 :touch
-Object, char 223 (hex DF)
+Object, char 223
 #end
     end
     stat at 13,21 element Object cycle 3 p1 cp437:0xDD under Empty color 0x00
     oop
-@Object, char 221 (hex DD)
+@Object, char 221
 #end
 :touch
-Object, char 221 (hex DD)
+Object, char 221
 #end
     end
     stat at 16,21 element Object cycle 3 p1 cp437:0xDE under Empty color 0x00
     oop
-@Object, char 222 (hex DE)
+@Object, char 222
 #end
 :touch
-Object, char 222 (hex DE)
+Object, char 222
 #end
     end
     stat at 19,21 element Object cycle 3 p1 cp437:0xDB under Empty color 0x00
     oop
-@Object, char 219 (hex DB)
+@Object, char 219
 #end
 :touch
-Object, char 219 (hex DB)
+Object, char 219
 #end
     end
     stat at 22,21 element Object cycle 3 p1 cp437:0xB0 under Empty color 0x00
     oop
-@Object, char 176 (hex B0)
+@Object, char 176
 #end
 :touch
-Object, char 176 (hex B0)
+Object, char 176
 #end
     end
     stat at 25,21 element Object cycle 3 p1 cp437:0xB1 under Empty color 0x00
     oop
-@Object, char 177 (hex B1)
+@Object, char 177
 #end
 :touch
-Object, char 177 (hex B1)
+Object, char 177
 #end
     end
     stat at 28,21 element Object cycle 3 p1 cp437:0xB2 under Empty color 0x00
     oop
-@Object, char 178 (hex B2)
+@Object, char 178
 #end
 :touch
-Object, char 178 (hex B2)
+Object, char 178
 #end
     end
     stat at 31,21 element Object cycle 3 p1 cp437:0xFE under Empty color 0x00
     oop
-@Object, char 254 (hex FE)
+@Object, char 254
 #end
 :touch
-Object, char 254 (hex FE)
+Object, char 254
 #end
     end
     stat at 34,21 element Object cycle 3 p1 cp437:0xB3 under Empty color 0x00
     oop
-@Object, char 179 (hex B3)
+@Object, char 179
 #end
 :touch
-Object, char 179 (hex B3)
+Object, char 179
 #end
     end
     stat at 37,21 element Object cycle 3 p1 cp437:0xC4 under Empty color 0x00
     oop
-@Object, char 196 (hex C4)
+@Object, char 196
 #end
 :touch
-Object, char 196 (hex C4)
+Object, char 196
 #end
     end
     stat at 40,21 element Object cycle 3 p1 cp437:0xC5 under Empty color 0x00
     oop
-@Object, char 197 (hex C5)
+@Object, char 197
 #end
 :touch
-Object, char 197 (hex C5)
+Object, char 197
 #end
     end
     stat at 43,21 element Object cycle 3 p1 cp437:0xDA under Empty color 0x00
     oop
-@Object, char 218 (hex DA)
+@Object, char 218
 #end
 :touch
-Object, char 218 (hex DA)
+Object, char 218
 #end
     end
     stat at 46,21 element Object cycle 3 p1 cp437:0xBF under Empty color 0x00
     oop
-@Object, char 191 (hex BF)
+@Object, char 191
 #end
 :touch
-Object, char 191 (hex BF)
+Object, char 191
 #end
     end
     stat at 49,21 element Object cycle 3 p1 cp437:0xC0 under Empty color 0x00
     oop
-@Object, char 192 (hex C0)
+@Object, char 192
 #end
 :touch
-Object, char 192 (hex C0)
+Object, char 192
 #end
     end
     stat at 52,21 element Object cycle 3 p1 cp437:0xD9 under Empty color 0x00
     oop
-@Object, char 217 (hex D9)
+@Object, char 217
 #end
 :touch
-Object, char 217 (hex D9)
+Object, char 217
 #end
     end
     stat at 55,21 element Object cycle 3 p1 cp437:0xC3 under Empty color 0x00
     oop
-@Object, char 195 (hex C3)
+@Object, char 195
 #end
 :touch
-Object, char 195 (hex C3)
+Object, char 195
 #end
     end
     stat at 58,21 element Object cycle 3 p1 cp437:0xB4 under Empty color 0x00
     oop
-@Object, char 180 (hex B4)
+@Object, char 180
 #end
 :touch
-Object, char 180 (hex B4)
+Object, char 180
 #end
     end
     stat at 4,23 element Object cycle 3 p1 cp437:0xC2 under Empty color 0x00
     oop
-@Object, char 194 (hex C2)
+@Object, char 194
 #end
 :touch
-Object, char 194 (hex C2)
+Object, char 194
 #end
     end
     stat at 7,23 element Object cycle 3 p1 cp437:0xC1 under Empty color 0x00
     oop
-@Object, char 193 (hex C1)
+@Object, char 193
 #end
 :touch
-Object, char 193 (hex C1)
+Object, char 193
 #end
     end
     stat at 10,23 element Object cycle 3 p1 cp437:0xBA under Empty color 0x00
     oop
-@Object, char 186 (hex BA)
+@Object, char 186
 #end
 :touch
-Object, char 186 (hex BA)
+Object, char 186
 #end
     end
     stat at 13,23 element Object cycle 3 p1 cp437:0xCD under Empty color 0x00
     oop
-@Object, char 205 (hex CD)
+@Object, char 205
 #end
 :touch
-Object, char 205 (hex CD)
+Object, char 205
 #end
     end
     stat at 16,23 element Object cycle 3 p1 cp437:0xCE under Empty color 0x00
     oop
-@Object, char 206 (hex CE)
+@Object, char 206
 #end
 :touch
-Object, char 206 (hex CE)
+Object, char 206
 #end
     end
     stat at 19,23 element Object cycle 3 p1 cp437:0x41 under Empty color 0x00
     oop
-@Object, char 65 (hex 41)
+@Object, char 65
 #end
 :touch
-Object, char 65 (hex 41)
+Object, char 65
 #end
     end
     stat at 22,23 element Object cycle 3 p1 cp437:0x9D under Empty color 0x00
     oop
-@Object, char 157 (hex 9D)
+@Object, char 157
 #end
 :touch
-Object, char 157 (hex 9D)
+Object, char 157
 #end
     end
     stat at 25,23 element Object cycle 3 p1 cp437:0xEC under Empty color 0x00
     oop
-@Object, char 236 (hex EC)
+@Object, char 236
 #end
 :touch
-Object, char 236 (hex EC)
+Object, char 236
 #end
     end
     stat at 28,23 element Object cycle 3 p1 cp437:0xF7 under Empty color 0x00
     oop
-@Object, char 247 (hex F7)
+@Object, char 247
 #end
 :touch
-Object, char 247 (hex F7)
+Object, char 247
 #end
     end
     stat at 31,23 element Object cycle 3 p1 cp437:0x6F under Empty color 0x00
     oop
-@Object, char 111 (hex 6F)
+@Object, char 111
 #end
 :touch
-Object, char 111 (hex 6F)
+Object, char 111
 #end
     end
     stat at 34,23 element Object cycle 3 p1 cp437:0x0D under Empty color 0x00
     oop
-@Object, char 13 (hex 0D)
+@Object, char 13
 #end
 :touch
-Object, char 13 (hex 0D)
+Object, char 13
 #end
     end
     stat at 37,23 element Object cycle 3 p1 cp437:0x0E under Empty color 0x00
     oop
-@Object, char 14 (hex 0E)
+@Object, char 14
 #end
 :touch
-Object, char 14 (hex 0E)
+Object, char 14
 #end
     end
     stat at 40,23 element Object cycle 3 p1 cp437:0xE8 under Empty color 0x00
     oop
-@Object, char 232 (hex E8)
+@Object, char 232
 #end
 :touch
-Object, char 232 (hex E8)
+Object, char 232
 #end
     end
     stat at 43,23 element Object cycle 3 p1 cp437:0x16 under Empty color 0x00
     oop
-@Object, char 22 (hex 16)
+@Object, char 22
 #end
 :touch
-Object, char 22 (hex 16)
+Object, char 22
 #end
     end
     stat at 46,23 element Object cycle 3 p1 cp437:0xF0 under Empty color 0x00
     oop
-@Object, char 240 (hex F0)
+@Object, char 240
 #end
 :touch
-Object, char 240 (hex F0)
+Object, char 240
 #end
     end
     stat at 49,23 element Object cycle 3 p1 cp437:0x2A under Empty color 0x00
     oop
-@Object, char 42 (hex 2A)
+@Object, char 42
 #end
 :touch
-Object, char 42 (hex 2A)
+Object, char 42
 #end
     end
     stat at 52,23 element Object cycle 3 p1 cp437:0x24 under Empty color 0x00
     oop
-@Object, char 36 (hex 24)
+@Object, char 36
 #end
 :touch
-Object, char 36 (hex 24)
+Object, char 36
 #end
     end
     stat at 55,23 element Object cycle 3 p1 cp437:0x21 under Empty color 0x00
     oop
-@Object, char 33 (hex 21)
+@Object, char 33
 #end
 :touch
-Object, char 33 (hex 21)
+Object, char 33
 #end
     end
     stat at 58,23 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00
     oop
-@Object, char 63 (hex 3F)
+@Object, char 63
 #end
 :touch
-Object, char 63 (hex 3F)
+Object, char 63
 #end
     end
     stat at 2,19 element Object cycle 3 p1 cp437:0x3F under Empty color 0x00

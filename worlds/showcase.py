@@ -104,9 +104,12 @@ guide(t,7,'Creatures',['Lion, tiger, bear, ruffian, slime,','shark in water, spi
 row=['Ammo color 0x03','Torch color 0x06']+['Gem color 0x%02X'%c for c in (9,10,11,12,13)]+['Key color 0x%02X'%c for c in range(9,16)]+['Energizer color 0x05']
 for x,l in zip(SLOTS,row): t.tile(x,10,l)
 t.stat(SLOTS[15],10,'Scroll color 0x0F','element Scroll cycle 1 under Empty color 0x00',['A scroll.'])
-t.stat(SLOTS[16],10,'Bomb color 0x0E','element Bomb cycle 0 p1 0 under Empty color 0x00')
+# The first bomb runs, so a touch lights it; the second is held as it looks lit.
+t.stat(SLOTS[16],10,'Bomb color 0x0E','element Bomb cycle 6 p1 0 under Empty color 0x00')
 t.stat(SLOTS[17],10,'Bomb color 0x0E','element Bomb cycle 0 p1 5 under Empty color 0x00')
-guide(t,10,'Items',['Ammo, torch, five gems, seven keys,','energizer, scroll, bomb, lit bomb.'])
+guide(t,10,'Items',['Ammo, torch, five gems, seven keys,','energizer, scroll, bomb, lit bomb.','Touch the first bomb to light it, then','stand back. The lit one is held still.'])
+# Ammunition beside the start, to try shooting with.
+for x in range(24,29): t.tile(x,24,'Ammo color 0x03')
 
 for x,k in zip(SLOTS,['blue','green','cyan','red','purple','yellow','white']): t.tile(x,13,'Door color '+k)
 t.stat(25,13,'Passage color 0x5F','element Passage cycle 0 p3 board "Dark room" under Empty color 0x00')
@@ -134,7 +137,7 @@ rest=[0x05,0x06,0x03,0x04,0x07,0xF9,0xFA,0x09,0x08,0x7F,0xE3,0x0F,0x10,0x11,0x1E
       0x1B,0xDC,0xDF,0xDD,0xDE,0xDB,0xB0,0xB1,0xB2,0xFE,0xB3,0xC4,0xC5,0xDA,0xBF,0xC0,0xD9,0xC3,0xB4,
       0xC2,0xC1,0xBA,0xCD,0xCE,0x41,0x9D,0xEC,0xF7,0x6F,0x0D,0x0E,0xE8,0x16,0xF0,0x2A,0x24,0x21,0x3F]
 tints=[0x0E,0x0B,0x0C,0x0A,0x0D,0x0F,0x09,0x06]
-for i,g in enumerate(rest): named(t,SLOTS[i%19],19+2*(i//19),g,tints[i%8],'Object, char %d (hex %02X)'%(g,g))
+for i,g in enumerate(rest): named(t,SLOTS[i%19],19+2*(i//19),g,tints[i%8],'Object, char %d'%g)
 for y,n in ((19,'one'),(21,'two'),(23,'three')): guide(t,y,'Objects, row '+n,['Touch one for its character number.'])
 
 dark=Board('Dark room',(30,12))

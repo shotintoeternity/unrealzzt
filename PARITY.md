@@ -20,14 +20,14 @@ When zztmmo's protocol changes: `python3 tools/parity.py sync`, then
 
 | Kind | Name | This client | Note |
 |---|---|---|---|
-| message | `announce` | not yet | The warning before a server restart is never shown |
+| message | `announce` | yes |  |
 | message | `challengeError` | not yet | Challenges |
 | message | `challengeResult` | not yet | Challenges |
 | message | `follow` | not yet | Following players; needs sign-in |
 | message | `followResult` | not yet | Following players; needs sign-in |
 | message | `moderate` | not yet | Moderator actions and notices; needs sign-in |
 | message | `moderateResult` | not yet | Moderator actions and notices; needs sign-in |
-| message | `moderationNotice` | not yet | Moderator actions and notices; needs sign-in |
+| message | `moderationNotice` | yes |  |
 | message | `profileRequest` | not yet | Player profiles; needs sign-in |
 | message | `profileResult` | not yet | Player profiles; needs sign-in |
 | message | `replayControl` | not yet | Watching replays |
@@ -144,7 +144,7 @@ When zztmmo's protocol changes: `python3 tools/parity.py sync`, then
 | Kind | Name | This client | Note |
 |---|---|---|---|
 | field | `diff.watchers` | not yet | Watching a live game |
-| field | `join.resumeToken` | not yet | A dropped connection starts a new run instead of taking up the old one |
+| field | `join.resumeToken` | yes |  |
 | field | `join.spectate` | not yet | Watching a live game |
 | field | `snapshot.blockedPlayers` | not yet | Blocks made earlier are not marked on arrival |
 | field | `snapshot.challenge` | not yet | Challenges |
@@ -152,7 +152,7 @@ When zztmmo's protocol changes: `python3 tools/parity.py sync`, then
 | field | `snapshot.followedPlayers` | not yet | Needs sign-in |
 | field | `snapshot.operator` | not yet | Needs sign-in |
 | field | `snapshot.replayDivision` | not yet | Watching replays |
-| field | `snapshot.resumeToken` | not yet | A dropped connection starts a new run instead of taking up the old one |
+| field | `snapshot.resumeToken` | yes |  |
 | field | `snapshot.spectator` | not yet | Watching a live game |
 | field | `snapshot.watchers` | not yet | Watching a live game |
 | field | `uiEvent.listPos` | not yet | The place reached on the high score list |

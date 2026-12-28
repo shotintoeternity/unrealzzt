@@ -72,6 +72,12 @@ void AZztGameMode::StartPlay()
 	Connection = NewObject<UZztConnection>(this);
 	Connection->OnFrame.AddUObject(this, &AZztGameMode::HandleFrame);
 	Connection->OnStatus.AddUObject(this, &AZztGameMode::HandleStatus);
+	Connection->OnRefused.AddWeakLambda(this, [this](const FString& Reason, const TArray<FString>& Lines)
+	{
+		// main.ts refuseJoin: back to the title, with the server's reason on top.
+		LeaveToTitle();
+		Scrolls.OfferWindow(Reason, Lines, true);
+	});
 
 	// main.ts opens on the title screen of the world the address names; -ZztPlay
 	// skips straight into it.
@@ -441,6 +447,11 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 			}
 		}
 	}
+	if (Frame.bSnapshot && !Frame.bBoardChange)
+	{
+		// main.ts disconnect: a pause does not outlast the connection it was on.
+		bPaused = false;
+	}
 	if (Frame.bSnapshot && Frame.BoardId != LastBoardId)
 	{
 		// The server drops a player's open scrolls when they change boards,
@@ -476,6 +487,19 @@ void AZztGameMode::HandleFrame(const FZztFrame& Frame)
 		if (!Frame.bChatPrivate && Frame.ChatPlayerId != 0 && Connection && Frame.ChatPlayerId != Connection->GetPlayerId())
 		{
 			TryShowHint(TEXT("chat"));
+		}
+	}
+	if (Frame.bHasAnnounce)
+	{
+		// handleAnnounceMessage: held a little past the time it names.
+		Announcement = Frame.AnnounceText;
+		AnnouncementUntil = GetWorld()->GetRealTimeSeconds() + Frame.AnnounceSeconds + 8.0;
+		if (Frame.bSessionEnded)
+		{
+			// A kick ends the game here too, or the reconnect would walk the
+			// player straight back in.
+			LeaveToTitle();
+			return;
 		}
 	}
 	if (!Frame.ResultType.IsEmpty())
@@ -874,6 +898,9 @@ void AZztGameMode::TryShowHint(const FString& Key)
 		{TEXT("players"), TEXT("That other face is a real person - C chats")},
 		{TEXT("death"), TEXT("You respawn. Your things stay yours.")},
 		{TEXT("chat"), TEXT("C opens chat. Someone just spoke.")},
+		// This client's own, not the browser's.
+		{TEXT("zoom"), TEXT("The mouse wheel zooms: roll back to step out of your eyes")},
+		{TEXT("zoomIso"), TEXT("The mouse wheel zooms, and so do + and -")},
 	};
 	if (const FString* Text = Hints.Find(Key))
 	{
@@ -1148,6 +1175,11 @@ void AZztGameMode::OpenHighScoreName()
 	});
 }
 
+FString AZztGameMode::GetAnnouncement() const
+{
+	return GetWorld()->GetRealTimeSeconds() < AnnouncementUntil ? Announcement : FString();
+}
+
 void AZztGameMode::ShowTitle(const FString& World)
 {
 	bOnTitle = true;
@@ -1174,6 +1206,7 @@ void AZztGameMode::PlayWorld()
 void AZztGameMode::LeaveToTitle()
 {
 	// leaveToTitle: the run is over; chat and hints belong to it.
+	Connection->ForgetRun();
 	Connection->Reset();
 	Scrolls.Clear();
 	Prompt = EZztPrompt::None;

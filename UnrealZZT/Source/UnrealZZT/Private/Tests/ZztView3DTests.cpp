@@ -119,6 +119,9 @@ bool FZztIsometricView::RunTest(const FString&)
 		TestFalse(TEXT("the wheel never enters first person"), Rig.Zoom(-5000.f));
 	}
 	TestEqual(TEXT("zoom stops at the closest frame"), Rig.IsoWidth, FZztCameraRig::IsoWidthMin);
+	// The frame glides there: the next picture is on the way, not at the end.
+	Pose = Rig.Update(0.016f, 30.f, 20.f);
+	TestTrue(TEXT("the zoom is gradual"), Pose.OrthoWidth < FZztCameraRig::IsoWidthDefault && Pose.OrthoWidth > FZztCameraRig::IsoWidthMin * 2.f);
 	Rig.RotateIsometric(1);
 	for (int32 I = 0; I < 200; ++I)
 	{

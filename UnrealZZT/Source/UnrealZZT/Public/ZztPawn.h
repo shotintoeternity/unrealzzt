@@ -36,6 +36,8 @@ private:
 	class AZztGameMode* GetMode() const;
 	bool PromptHasKeys() const;
 
+	// Says once, in each kind of 3D view, that the wheel zooms.
+	void ShowZoomHint();
 	void PressCommandKey(uint8 Key);
 	void Press(uint16 Bit);
 	void Release(uint16 Bit);
